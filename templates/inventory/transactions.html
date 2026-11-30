@@ -2,40 +2,32 @@
 {% load core_extras %}
 {% block title %}Inventory Movements — {{ ORG_NAME }}{% endblock %}
 {% block content %}
-<div class="mb-5 flex flex-wrap items-start justify-between gap-4">
+<div class="mb-4 flex flex-wrap items-start justify-between gap-3">
   <div>
-    <h1 class="text-2xl font-bold tracking-tight text-ink-900">Inventory Movement Ledger</h1>
-    <p class="mt-1 max-w-2xl text-sm text-ink-500">
-      Append-only record of every bag status change. Entries are written by the transition
-      that caused them and can be neither edited nor deleted &mdash; a bag's whole history
-      can be reconstructed from this table alone.
-    </p>
+    <h1 class="text-2xl font-bold tracking-tight text-ink-900">Movement Ledger</h1>
+    <p class="mt-0.5 text-sm text-ink-500">Append-only audit trail of every blood bag status transition.</p>
   </div>
   <div class="flex flex-wrap items-center gap-2">
-    <a href="{% url 'inventory:dashboard' %}"
-       class="inline-flex items-center gap-2 rounded-xl border border-ink-200 bg-white px-4 py-2 text-sm font-medium text-ink-700 transition hover:bg-ink-50">
-      <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18"/></svg>
-      Dashboard
-    </a>
     {% url "reports:run" key="inventory_movements" as ledger_report_url %}
     <a href="{{ ledger_report_url }}"
-       class="inline-flex items-center gap-2 rounded-xl border border-ink-200 bg-white px-4 py-2 text-sm font-medium text-ink-700 transition hover:bg-ink-50">Printable report</a>
+       class="inline-flex items-center gap-1.5 rounded-xl border border-ink-200 bg-white px-4 py-2 text-sm font-medium text-ink-700 transition hover:bg-ink-50">
+      <svg class="h-4 w-4 text-ink-500" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0 1 10.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0 .229 2.523a1.125 1.125 0 0 1-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0 0 21 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 0 0-1.913-.247M6.34 18H5.25A2.25 2.25 0 0 1 3 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 0 1 1.913-.247m10.5 0a48.536 48.536 0 0 0-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5Zm-3 0h.008v.008H15V10.5Z"/></svg>
+      Printable Report
+    </a>
   </div>
 </div>
 
+{% include "inventory/_nav.html" with active_tab="transactions" %}
+
 <div class="mb-4 overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-sm">
-  <div class="flex items-center gap-2 border-b border-ink-100 bg-ink-50/50 px-4 py-2.5">
-    <svg class="h-4 w-4 text-ink-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3c2.755 0 5.455.232 8.083.678.533.09.917.556.917 1.096v1.044a2.25 2.25 0 0 1-.659 1.591l-5.432 5.432a2.25 2.25 0 0 0-.659 1.591v2.927a2.25 2.25 0 0 1-1.244 2.012L9.75 21v-6.568a2.25 2.25 0 0 0-.659-1.591L3.659 7.409A2.25 2.25 0 0 1 3 5.818V4.774c0-.54.384-1.006.917-1.096A48.32 48.32 0 0 1 12 3Z"/></svg>
-    <h2 class="text-xs font-bold uppercase tracking-wider text-ink-500">Filter movements</h2>
-  </div>
-  <form method="get" class="grid grid-cols-1 gap-3 p-4 sm:grid-cols-3">
-    <div>
+  <form method="get" class="grid grid-cols-1 gap-3 p-4 sm:grid-cols-3 lg:grid-cols-4">
+    <div class="lg:col-span-2">
       <label for="txn-q" class="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-ink-500">Search</label>
       <input id="txn-q" type="search" name="q" value="{{ q }}" placeholder="Bag code, reference, reason&hellip;"
              class="w-full rounded-xl border border-ink-300 px-3 py-2 text-sm transition focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 focus:outline-none">
     </div>
     <div>
-      <label for="txn-type" class="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-ink-500">Movement type</label>
+      <label for="txn-type" class="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-ink-500">Movement Type</label>
       <select id="txn-type" name="type" class="w-full rounded-xl border border-ink-300 px-3 py-2 text-sm transition focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 focus:outline-none">
         <option value="">All transaction types</option>
         {% for value, label in types %}
@@ -44,47 +36,77 @@
       </select>
     </div>
     <div class="flex items-end justify-end gap-2">
-      <a href="{% url 'inventory:transactions' %}" class="rounded-xl border border-ink-200 px-4 py-2 text-sm font-medium text-ink-600 transition hover:bg-ink-50">Reset</a>
+      <a href="{% url 'inventory:transactions' %}" class="rounded-xl border border-ink-200 px-3.5 py-2 text-sm font-medium text-ink-600 transition hover:bg-ink-50">Reset</a>
       <button type="submit" class="rounded-xl bg-ink-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-ink-700">Filter</button>
     </div>
   </form>
 </div>
 
 <div class="overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-sm">
-  <div class="overflow-x-auto">
+  {# Mobile card view (md:hidden) #}
+  <div class="divide-y divide-ink-100 md:hidden">
+    {% for t in transactions %}
+    <div class="p-4 space-y-2">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <a class="text-sm font-bold text-ink-900 hover:text-brand-600" href="{% url 'inventory:bag_detail' t.bag.pk %}">{{ t.bag.bag_code }}</a>
+          <span class="ml-1.5 rounded bg-brand-50 px-1.5 py-0.5 text-[10px] font-bold text-brand-700">{{ t.bag.blood_type.code }}</span>
+          <span class="block text-[11px] text-ink-400">{{ t.created_at|date:"Y-m-d H:i" }} &middot; {{ t.actor.get_username|default:"system" }}</span>
+        </div>
+        <span class="shrink-0 rounded-md bg-ink-100 px-2 py-0.5 text-[11px] font-semibold text-ink-700">{{ t.get_transaction_type_display }}</span>
+      </div>
+      <div class="rounded-lg bg-ink-50/70 px-3 py-1.5 text-xs text-ink-700">
+        {% if t.previous_status %}{{ t.previous_status|display_status }} <span class="text-ink-400">&rarr;</span> <strong class="text-ink-900">{{ t.new_status|display_status }}</strong>{% else %}<strong class="text-ink-900">{{ t.new_status|display_status }}</strong>{% endif %}
+      </div>
+      {% if t.reason or t.reference %}
+      <p class="text-xs text-ink-500">
+        {% if t.reason %}{{ t.reason|defer_text }}{% endif %}
+        {% if t.reference %}<span class="block text-[11px] text-ink-400">ref: {{ t.reference }}</span>{% endif %}
+      </p>
+      {% endif %}
+    </div>
+    {% empty %}
+    <div class="px-4 py-10">
+      {% include "components/empty_state.html" with empty_title="No movements recorded" empty_text="Inventory transactions appear here as bags change status." %}
+    </div>
+    {% endfor %}
+  </div>
+
+  {# Desktop table (hidden md:block) #}
+  <div class="hidden overflow-x-auto md:block">
     <table class="min-w-full text-sm">
       <thead>
         <tr class="border-b border-ink-200 bg-ink-50/60">
-          <th scope="col" class="px-4 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-ink-500">When</th>
+          <th scope="col" class="px-5 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-ink-500">When</th>
           <th scope="col" class="px-4 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-ink-500">Bag</th>
           <th scope="col" class="px-4 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-ink-500">Movement</th>
-          <th scope="col" class="px-4 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-ink-500">Status change</th>
+          <th scope="col" class="px-4 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-ink-500">Status Change</th>
           <th scope="col" class="px-4 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-ink-500">Actor</th>
-          <th scope="col" class="px-4 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-ink-500">Reason / Reference</th>
+          <th scope="col" class="px-5 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-ink-500">Reason / Reference</th>
         </tr>
       </thead>
       <tbody class="divide-y divide-ink-100">
         {% for t in transactions %}
-        <tr class="align-top transition-colors hover:bg-ink-50/60">
-          <td class="whitespace-nowrap px-4 py-3 tabular-nums text-ink-500">{{ t.created_at|date:"Y-m-d H:i" }}</td>
+        <tr class="align-middle transition-colors hover:bg-ink-50/60">
+          <td class="whitespace-nowrap px-5 py-3 text-xs tabular-nums text-ink-500">{{ t.created_at|date:"Y-m-d H:i" }}</td>
           <td class="px-4 py-3">
             <a class="font-semibold text-ink-900 transition hover:text-brand-600" href="{% url 'inventory:bag_detail' t.bag.pk %}">{{ t.bag.bag_code }}</a>
             <span class="mt-0.5 block text-[11px] text-ink-400">{{ t.bag.blood_type.code }} &middot; {{ t.bag.component.code|upper }}</span>
           </td>
           <td class="px-4 py-3">
-            <span class="inline-flex items-center rounded-md bg-ink-100 px-2 py-0.5 text-[11px] font-semibold text-ink-600">{{ t.get_transaction_type_display }}</span>
+            <span class="inline-flex items-center rounded-md bg-ink-100 px-2 py-0.5 text-[11px] font-semibold text-ink-700">{{ t.get_transaction_type_display }}</span>
           </td>
           <td class="whitespace-nowrap px-4 py-3 text-xs tabular-nums text-ink-600">
-            {% if t.previous_status %}{{ t.previous_status|display_status }} <span class="text-ink-300">&rarr;</span> <strong class="font-semibold text-ink-800">{{ t.new_status|display_status }}</strong>{% else %}<strong class="font-semibold text-ink-800">{{ t.new_status|display_status }}</strong>{% endif %}
+            {% if t.previous_status %}{{ t.previous_status|display_status }} <span class="text-ink-300">&rarr;</span> <strong class="font-semibold text-ink-900">{{ t.new_status|display_status }}</strong>{% else %}<strong class="font-semibold text-ink-900">{{ t.new_status|display_status }}</strong>{% endif %}
           </td>
           <td class="px-4 py-3 text-xs text-ink-600">{{ t.actor.get_username|default:"system" }}</td>
-          <td class="px-4 py-3 text-xs text-ink-500">
+          <td class="px-5 py-3 text-xs text-ink-500">
             {% if t.reason %}{{ t.reason|defer_text }}{% else %}&mdash;{% endif %}
-            {% if t.reference %}<span class="mt-0.5 block text-ink-400">ref: {{ t.reference }}</span>{% endif %}
+            {% if t.reference %}<span class="mt-0.5 block text-[11px] text-ink-400">ref: {{ t.reference }}</span>{% endif %}
           </td>
         </tr>
         {% empty %}
-        <tr><td colspan="6" class="px-4 py-10">
+        <tr><td colspan="6" class="px-5 py-10">
           {% include "components/empty_state.html" with empty_title="No movements recorded" empty_text="Inventory transactions appear here as bags change status." %}
         </td></tr>
         {% endfor %}

@@ -1,65 +1,120 @@
 {% load humanize %}
 {% comment %}
 Bag listing table. Swapped in over HTMX, so it must stay self-contained.
-Expiry is always shown as date + remaining days: a date alone is ambiguous on a
-warehouse shelf, and the remaining-days figure is what staff actually act on.
+Shows a responsive card list on mobile (md:hidden) and a clean table on desktop (hidden md:block).
 {% endcomment %}
 <div class="overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-sm">
-  <div class="overflow-x-auto">
+  {# Mobile card view (md:hidden) #}
+  <div class="divide-y divide-ink-100 md:hidden">
+    {% for bag in bags %}
+    <div class="p-4 space-y-2.5">
+      <div class="flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <a href="{% url 'inventory:bag_detail' bag.pk %}" class="truncate text-sm font-bold text-ink-900 hover:text-brand-600">{{ bag.bag_code }}</a>
+            <span class="shrink-0 rounded-md bg-brand-50 px-1.5 py-0.5 text-xs font-bold text-brand-700 ring-1 ring-inset ring-brand-200">{{ bag.blood_type.code }}</span>
+          </div>
+          <p class="mt-0.5 text-xs text-ink-500">{{ bag.component }} &middot; {{ bag.volume_ml }} mL</p>
+        </div>
+        <div class="shrink-0">{% include "components/status_badge.html" with status=bag.status %}</div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 rounded-xl bg-ink-50/70 px-3 py-2 text-xs">
+        <div>
+          <span class="block text-[10px] font-semibold uppercase tracking-wide text-ink-400">Deferred</span>
+          <span class="tabular-nums {% if bag.is_expired_by_date %}font-bold text-brand-600{% elif bag.days_until_expiry <= 7 %}font-semibold text-amber-600{% else %}text-ink-700{% endif %}">
+            {{ bag.expires_at|date:"Y-m-d" }}
+            {% if bag.is_expired_by_date %}(deferred){% else %}({{ bag.days_until_expiry }}d){% endif %}
+          </span>
+        </div>
+        <div>
+          <span class="block text-[10px] font-semibold uppercase tracking-wide text-ink-400">Location</span>
+          <span class="truncate text-ink-700">{{ bag.location|default:"—" }}{% if bag.storage_position %} &middot; {{ bag.storage_position }}{% endif %}</span>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-500">
+        <div>
+          {% if bag.donor %}
+            <a class="font-medium text-ink-700 hover:text-brand-600" href="{% url 'donors:detail' bag.donor.pk %}" hx-get="{% url 'donors:detail' bag.donor.pk %}" hx-target="#modal-root" hx-swap="innerHTML">{{ bag.donor.donor_code }}</a>
+          {% else %}
+            <span class="text-ink-400">External</span>
+          {% endif %}
+          {% if bag.donation %}<span class="text-ink-400">&middot; {{ bag.donation.donation_code }}</span>{% endif %}
+        </div>
+        <div>
+          {% for alloc in bag.open_allocations %}
+            <a class="font-semibold text-brand-600 hover:text-brand-700" href="{% url 'requests:detail' alloc.request.pk %}"
+               hx-get="{% url 'requests:detail' alloc.request.pk %}" hx-target="#modal-root" hx-swap="innerHTML">{{ alloc.request.request_code }}</a>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+    {% empty %}
+    <div class="px-4 py-10">
+      {% include "components/empty_state.html" with empty_title="No blood bags found" empty_text="Adjust the filters, or register a bag from a collection or an external source." %}
+    </div>
+    {% endfor %}
+  </div>
+
+  {# Desktop table (hidden md:block) #}
+  <div class="hidden overflow-x-auto md:block">
     <table class="min-w-full text-sm">
       <thead>
         <tr class="border-b border-ink-200 bg-ink-50/60">
-          <th scope="col" class="px-4 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-ink-500">Bag</th>
-          <th scope="col" class="px-4 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-ink-500">Type / Component</th>
-          <th scope="col" class="px-4 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-ink-500">Donor / Donation</th>
-          <th scope="col" class="px-4 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-ink-500">Collected</th>
-          <th scope="col" class="px-4 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-ink-500">Deferred Date</th>
-          <th scope="col" class="px-4 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-ink-500">Location</th>
-          <th scope="col" class="px-4 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-ink-500">Allocated to</th>
-          <th scope="col" class="px-4 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-ink-500">Status</th>
+          <th scope="col" class="px-5 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-ink-500">Bag</th>
+          <th scope="col" class="px-4 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-ink-500">Blood / Component</th>
+          <th scope="col" class="px-4 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-ink-500">Donor / Allocated to</th>
+          <th scope="col" class="px-4 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-ink-500">Deferred</th>
+          <th scope="col" class="px-4 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-ink-500">Storage</th>
+          <th scope="col" class="px-5 py-2.5 text-right text-[11px] font-bold uppercase tracking-wider text-ink-500">Status</th>
         </tr>
       </thead>
       <tbody class="divide-y divide-ink-100">
         {% for bag in bags %}
-        <tr class="align-top transition-colors hover:bg-ink-50/60">
-          <td class="px-4 py-3">
+        <tr class="align-middle transition-colors hover:bg-ink-50/60">
+          <td class="px-5 py-3">
             <a class="font-semibold text-ink-900 transition hover:text-brand-600" href="{% url 'inventory:bag_detail' bag.pk %}">{{ bag.bag_code }}</a>
-            <span class="mt-0.5 block text-xs tabular-nums text-ink-400">{{ bag.volume_ml }} mL</span>
+            <span class="mt-0.5 block text-xs tabular-nums text-ink-400">{{ bag.volume_ml }} mL &middot; {{ bag.collected_at|date:"Y-m-d" }}</span>
           </td>
           <td class="px-4 py-3">
-            <span class="inline-flex h-6 min-w-[2.5rem] items-center justify-center rounded-md bg-brand-50 px-1.5 text-xs font-bold text-brand-700 ring-1 ring-inset ring-brand-200">{{ bag.blood_type.code }}</span>
-            <span class="mt-1 block text-xs text-ink-600">{{ bag.component }}</span>
+            <div class="flex items-center gap-2">
+              <span class="inline-flex h-7 min-w-[2.5rem] items-center justify-center rounded-lg bg-brand-50 px-1.5 text-xs font-bold text-brand-700 ring-1 ring-inset ring-brand-200">{{ bag.blood_type.code }}</span>
+              <span class="text-xs font-medium text-ink-700">{{ bag.component }}</span>
+            </div>
           </td>
           <td class="px-4 py-3 text-xs">
-            {% if bag.donor %}
-              <a class="font-medium text-ink-700 transition hover:text-brand-600" href="{% url 'donors:detail' bag.donor.pk %}" hx-get="{% url 'donors:detail' bag.donor.pk %}" hx-target="#modal-root" hx-swap="innerHTML">{{ bag.donor.donor_code }}</a>
-            {% else %}<span class="text-ink-400">external</span>{% endif %}
-            {% if bag.donation %}<span class="mt-0.5 block text-ink-400">{{ bag.donation.donation_code }}</span>{% endif %}
+            <div>
+              {% if bag.donor %}
+                <a class="font-medium text-ink-800 transition hover:text-brand-600" href="{% url 'donors:detail' bag.donor.pk %}" hx-get="{% url 'donors:detail' bag.donor.pk %}" hx-target="#modal-root" hx-swap="innerHTML">{{ bag.donor.donor_code }}</a>
+              {% else %}<span class="text-ink-400">External</span>{% endif %}
+              {% if bag.donation %}<span class="text-ink-400">&middot; {{ bag.donation.donation_code }}</span>{% endif %}
+            </div>
+            {% for alloc in bag.open_allocations %}
+              <div class="mt-0.5">
+                <span class="text-[11px] text-ink-400">Req:</span>
+                <a class="font-semibold text-brand-600 transition hover:text-brand-700" href="{% url 'requests:detail' alloc.request.pk %}"
+                   hx-get="{% url 'requests:detail' alloc.request.pk %}" hx-target="#modal-root" hx-swap="innerHTML">{{ alloc.request.request_code }}</a>
+                <span class="text-[11px] text-ink-400">({{ alloc.get_status_display|lower }})</span>
+              </div>
+            {% endfor %}
           </td>
-          <td class="whitespace-nowrap px-4 py-3 tabular-nums text-ink-600">{{ bag.collected_at|date:"Y-m-d H:i" }}</td>
-          <td class="whitespace-nowrap px-4 py-3 tabular-nums {% if bag.is_expired_by_date %}font-bold text-brand-600{% elif bag.days_until_expiry <= 7 %}font-semibold text-amber-600{% else %}text-ink-600{% endif %}">
-            {{ bag.expires_at|date:"Y-m-d H:i" }}
-            <span class="mt-0.5 block text-[11px] font-normal text-ink-400">
+          <td class="whitespace-nowrap px-4 py-3 tabular-nums">
+            <span class="text-xs {% if bag.is_expired_by_date %}font-bold text-brand-600{% elif bag.days_until_expiry <= 7 %}font-semibold text-amber-600{% else %}text-ink-700{% endif %}">
+              {{ bag.expires_at|date:"Y-m-d" }}
+            </span>
+            <span class="mt-0.5 block text-[11px] {% if bag.is_expired_by_date %}font-semibold text-brand-600{% elif bag.days_until_expiry <= 7 %}text-amber-600{% else %}text-ink-400{% endif %}">
               {% if bag.is_expired_by_date %}deferred{% else %}{{ bag.days_until_expiry }} day{{ bag.days_until_expiry|pluralize }} left{% endif %}
             </span>
           </td>
           <td class="px-4 py-3 text-xs text-ink-600">
             {{ bag.location|default:"&mdash;"|safe }}
-            {% if bag.storage_position %}<span class="mt-0.5 block text-ink-400">{{ bag.storage_position }}</span>{% endif %}
+            {% if bag.storage_position %}<span class="mt-0.5 block text-[11px] text-ink-400">{{ bag.storage_position }}</span>{% endif %}
           </td>
-          <td class="px-4 py-3 text-xs">
-            {% for alloc in bag.open_allocations %}
-              <a class="font-semibold text-ink-800 transition hover:text-brand-600" href="{% url 'requests:detail' alloc.request.pk %}"
-                 hx-get="{% url 'requests:detail' alloc.request.pk %}" hx-target="#modal-root" hx-swap="innerHTML">{{ alloc.request.request_code }}</a>
-              <span class="mt-0.5 block text-[11px] text-ink-400">{{ alloc.request.organization.name }} &middot; {{ alloc.get_status_display|lower }}</span>
-            {% empty %}
-              <span class="text-ink-300">&mdash;</span>
-            {% endfor %}
-          </td>
-          <td class="px-4 py-3">{% include "components/status_badge.html" with status=bag.status %}</td>
+          <td class="px-5 py-3 text-right">{% include "components/status_badge.html" with status=bag.status %}</td>
         </tr>
         {% empty %}
-        <tr><td colspan="8" class="px-4 py-10">
+        <tr><td colspan="6" class="px-5 py-10">
           {% include "components/empty_state.html" with empty_title="No blood bags found" empty_text="Adjust the filters, or register a bag from a collection or an external source." %}
         </td></tr>
         {% endfor %}
@@ -68,4 +123,3 @@ warehouse shelf, and the remaining-days figure is what staff actually act on.
   </div>
   {% include "components/pagination.html" with page_obj=page_obj %}
 </div>
-

@@ -1,37 +1,33 @@
 {% extends "base.html" %}
 {% block title %}Blood Inventory — {{ ORG_NAME }}{% endblock %}
 {% block content %}
-<div class="mb-6 flex flex-wrap items-start justify-between gap-4">
+<div class="mb-4 flex flex-wrap items-start justify-between gap-3">
   <div>
     <h1 class="text-2xl font-bold tracking-tight text-ink-900">Blood Inventory</h1>
-    <p class="mt-1 max-w-2xl text-sm text-ink-500">
-      Stock position, quarantine and testing holds, reservation commitments and
-      deferred outlook. Every count below is live and every bag moves only
-      through an audited transition.
-    </p>
+    <p class="mt-0.5 text-sm text-ink-500">Live stock levels, quarantine holds, and deferred outlook.</p>
   </div>
   <div class="flex flex-wrap items-center gap-2">
-    <a href="{% url 'inventory:compat_check' %}"
-       class="inline-flex items-center gap-2 rounded-xl border border-ink-200 bg-white px-4 py-2 text-sm font-medium text-ink-700 transition hover:bg-ink-50">Compatibility Check</a>
-    <a href="{% url 'inventory:transactions' %}"
-       class="inline-flex items-center gap-2 rounded-xl border border-ink-200 bg-white px-4 py-2 text-sm font-medium text-ink-700 transition hover:bg-ink-50">Movement Ledger</a>
     {% url "inventory:statement" as statement_url %}{% url "inventory:statement_pdf" as statement_pdf_url %}
     {% include "components/print_actions.html" with print_url=statement_url pdf_url=statement_pdf_url label="Print statement" %}
     <a href="{% url 'inventory:bag_register' %}" hx-get="{% url 'inventory:bag_register' %}" hx-target="#modal-root" hx-swap="innerHTML"
-       class="inline-flex items-center gap-2 rounded-xl bg-ink-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-ink-700">+ Register Bag</a>
+       class="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700">
+      <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+      Register Bag
+    </a>
   </div>
 </div>
 
+{% include "inventory/_nav.html" with active_tab="dashboard" %}
+
 {% if past_expiry_usable %}
-<div class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-3.5">
+<div class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3.5 sm:px-5">
   <div class="flex items-start gap-3">
     <svg class="mt-0.5 h-5 w-5 shrink-0 text-amber-600" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.008v.008H12v-.008Z"/></svg>
-    <p class="text-sm leading-relaxed text-amber-900">
+    <p class="text-xs leading-relaxed text-amber-900 sm:text-sm">
       <strong>{{ past_expiry_usable|length }} bag{{ past_expiry_usable|length|pluralize }}</strong>
       {{ past_expiry_usable|length|pluralize:"is,are" }} past their deferred date but still sit in a
-      usable status. Run the deferred rule
-      (<code class="rounded bg-amber-100 px-1 py-0.5 text-xs">manage.py expire_blood_bags</code>) to move them to
-      DEFERRED with a ledger entry; until then they are excluded from every compatible-stock count.
+      usable status. Run <code class="rounded bg-amber-100 px-1 py-0.5 text-xs">manage.py expire_blood_bags</code> to move them to
+      DEFERRED with a ledger entry.
     </p>
   </div>
   <a href="{% url 'inventory:bag_list' %}?status=AVAILABLE,QUARANTINED,TESTING,RESERVED,RETURNED&amp;expiry=expired&amp;sort=expiry"
@@ -40,120 +36,98 @@
 {% endif %}
 
 {% url "inventory:bag_list" as bag_list_url %}
-<div class="mb-6 grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-6">
+<div class="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-6">
   {% include "components/kpi_tile.html" with stat_label="Total Bags" stat_value=total_bags stat_color=slate stat_sub="All registered units" stat_href=bag_list_url %}
-  {% include "components/kpi_tile.html" with stat_label="Available" stat_value=available stat_color=emerald stat_sub="In date, ready to issue" stat_href=bag_list_url|add:"?status=AVAILABLE&expiry=active" %}
-  {% include "components/kpi_tile.html" with stat_label="Quarantine / Testing" stat_value=quarantined stat_color=violet stat_sub="Awaiting verification" stat_href=bag_list_url|add:"?status=QUARANTINED,TESTING" %}
-  {% include "components/kpi_tile.html" with stat_label="Reserved" stat_value=reserved stat_color=sky stat_sub="Committed to a request" stat_href=bag_list_url|add:"?status=RESERVED" %}
-  {% include "components/kpi_tile.html" with stat_label="Deferred" stat_value=expired stat_color=rose stat_sub="Out of usable stock" stat_href=bag_list_url|add:"?status=EXPIRED" %}
-  {% include "components/kpi_tile.html" with stat_label="Discarded" stat_value=discarded stat_color=slate stat_sub="Removed from service" stat_href=bag_list_url|add:"?status=DISCARDED" %}
+  {% include "components/kpi_tile.html" with stat_label="Available" stat_value=available stat_color=emerald stat_sub="Ready to issue" stat_href=bag_list_url|add:"?status=AVAILABLE&expiry=active" %}
+  {% include "components/kpi_tile.html" with stat_label="Quarantine / Testing" stat_value=quarantined stat_color=violet stat_sub="Awaiting release" stat_href=bag_list_url|add:"?status=QUARANTINED,TESTING" %}
+  {% include "components/kpi_tile.html" with stat_label="Reserved" stat_value=reserved stat_color=sky stat_sub="Committed units" stat_href=bag_list_url|add:"?status=RESERVED" %}
+  {% include "components/kpi_tile.html" with stat_label="Deferred" stat_value=expired stat_color=rose stat_sub="Out of stock" stat_href=bag_list_url|add:"?status=EXPIRED" %}
+  {% include "components/kpi_tile.html" with stat_label="Discarded" stat_value=discarded stat_color=slate stat_sub="Removed" stat_href=bag_list_url|add:"?status=DISCARDED" %}
 </div>
 
-<div class="mb-5 overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-sm">
-  <div class="flex flex-wrap items-center justify-between gap-3 border-b border-ink-100 bg-ink-50/50 px-5 py-3.5">
-    <div class="min-w-0">
-      <h2 class="text-sm font-bold text-ink-900">Open Demand vs Stock on Hand</h2>
-      <p class="mt-0.5 max-w-3xl text-xs leading-relaxed text-ink-500">
-        Approved requests still owed units. "Free stock" is compatible, in-date, unreserved bags
-        measured against the units still open to reserve.
-        <span class="font-semibold text-ink-600">{{ demand_units }} unit{{ demand_units|pluralize }} owed</span>
-        across {{ demand|length }} item{{ demand|length|pluralize }}{% if shortage_units %}, of which
-        <span class="font-semibold text-amber-700">{{ shortage_units }} cannot be filled from stock</span>{% endif %}.
-      </p>
-    </div>
-    <a href="{% url 'requests:list' %}" class="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-brand-600 transition hover:text-brand-700">All requests &rarr;</a>
-  </div>
-  <div class="overflow-x-auto">
-    <table class="min-w-full text-sm">
-      <thead><tr>
-        <th class="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-ink-500 bg-ink-50">Request</th>
-        <th class="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-ink-500 bg-ink-50">Organization</th>
-        <th class="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-ink-500 bg-ink-50">Needed</th>
-        <th class="px-4 py-2.5 text-right text-xs font-semibold uppercase tracking-wide text-ink-500 bg-ink-50">Owed</th>
-        <th class="px-4 py-2.5 text-right text-xs font-semibold uppercase tracking-wide text-ink-500 bg-ink-50">Reserved</th>
-        <th class="px-4 py-2.5 text-right text-xs font-semibold uppercase tracking-wide text-ink-500 bg-ink-50">Free stock</th>
-        <th class="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-ink-500 bg-ink-50">Position</th>
-      </tr></thead>
-      <tbody>
-        {% for row in demand %}
-        <tr class="border-t border-ink-100 align-top">
-          <td class="px-4 py-3">
-            <a class="font-semibold text-ink-900 hover:text-brand-600" href="{% url 'requests:detail' row.request.pk %}"
-               hx-get="{% url 'requests:detail' row.request.pk %}" hx-target="#modal-root" hx-swap="innerHTML">{{ row.request.request_code }}</a>
-            <span class="block text-[11px] text-ink-400">by {{ row.request.required_by|date:"Y-m-d H:i" }}</span>
-          </td>
-          <td class="px-4 py-3 text-ink-600">{{ row.request.organization.name }}</td>
-          <td class="px-4 py-3"><span class="font-bold text-brand-700">{{ row.item.blood_type.code }}</span>
-            <span class="text-ink-600">{{ row.item.component.name }}</span></td>
-          <td class="px-4 py-3 text-right tabular-nums text-amber-700 font-semibold">{{ row.outstanding }}</td>
-          <td class="px-4 py-3 text-right tabular-nums text-ink-500">{{ row.in_flight }}</td>
-          <td class="px-4 py-3 text-right tabular-nums">{{ row.compatible }}</td>
-          <td class="px-4 py-3">
-            {% if not row.rules_configured %}
-              <span class="text-xs font-semibold text-brand-700 bg-brand-50 border border-brand-200 rounded-full px-2.5 py-0.5">Rules not configured</span>
-              <span class="block text-[11px] text-ink-500 mt-1">Compatibility is unknown — nothing is assumed compatible.</span>
-            {% elif row.shortage %}
-              <span class="text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-full px-2.5 py-0.5">Short {{ row.shortage }} unit(s)</span>
-              {% if row.request.is_emergency %}<span class="block text-[11px] text-brand-700 mt-1 font-medium">emergency — see donor pool on the request</span>{% endif %}
-            {% elif not row.reservable %}
-              <span class="text-xs font-semibold text-sky-700 bg-sky-50 border border-sky-200 rounded-full px-2.5 py-0.5">Reserved, awaiting issue</span>
-            {% else %}
-              <span class="text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-full px-2.5 py-0.5">Stock ready to reserve</span>
-            {% endif %}
-          </td>
-        </tr>
-        {% empty %}
-        <tr><td colspan="7" class="px-4 py-8 text-center text-sm text-ink-500">
-          No approved request is waiting on stock.
-        </td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-</div>
-
-<div class="grid grid-cols-1 gap-5 xl:grid-cols-3">
+<div class="mb-6 grid grid-cols-1 gap-5 xl:grid-cols-3">
+  {# Primary card: Stock Position by Blood Group #}
   <div class="overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-sm xl:col-span-2">
-    <div class="flex flex-wrap items-start justify-between gap-3 border-b border-ink-100 bg-ink-50/50 px-5 py-3.5">
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-ink-100 bg-ink-50/50 px-5 py-3.5">
       <div class="min-w-0">
-        <h2 class="text-sm font-bold text-ink-900">Stock Position by Blood Group</h2>
-        <p class="mt-0.5 max-w-2xl text-xs leading-relaxed text-ink-500">
-          "Available" counts in-date stock only; "Deferred" is the subset of it inside the
-          {{ window_days }}-day alert window. Blood types and components are configurable &mdash;
-          manage them under Settings &rarr; Blood Bank.
-        </p>
-        {% if low_stock %}
-        <p class="mt-1.5 inline-flex items-center gap-1.5 rounded-md bg-brand-50 px-2 py-1 text-xs font-semibold text-brand-700 ring-1 ring-inset ring-brand-200">
-          At or below the low-stock threshold ({{ low_stock_threshold }}):
-          {% for row in low_stock %}{{ row.blood_type.code }}{% if not forloop.last %}, {% endif %}{% endfor %}
-        </p>
-        {% endif %}
+        <div class="flex flex-wrap items-center gap-2">
+          <h2 class="text-sm font-bold text-ink-900">Stock Position by Blood Group</h2>
+          {% if low_stock %}
+          <span class="inline-flex items-center gap-1 rounded-full bg-brand-50 px-2.5 py-0.5 text-[11px] font-semibold text-brand-700 ring-1 ring-inset ring-brand-200">
+            Low (&le;{{ low_stock_threshold }}): {% for row in low_stock %}{{ row.blood_type.code }}{% if not forloop.last %}, {% endif %}{% endfor %}
+          </span>
+          {% endif %}
+        </div>
+        <p class="mt-0.5 text-xs text-ink-500">Click any blood group or count to view matching bags.</p>
       </div>
-      <a href="{% url 'inventory:bag_list' %}" class="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-brand-600 transition hover:text-brand-700">All bags &rarr;</a>
+      <a href="{% url 'inventory:bag_list' %}" class="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-brand-600 transition hover:text-brand-700 sm:text-sm">All bags &rarr;</a>
     </div>
-    <div class="overflow-x-auto">
+
+    {# Mobile grid (sm:hidden) #}
+    <div class="grid grid-cols-2 gap-3 p-4 sm:hidden">
+      {% for row in matrix %}
+      <a href="{% url 'inventory:bag_list' %}?blood_type={{ row.blood_type.pk }}&amp;status=AVAILABLE&amp;expiry=active"
+         class="flex flex-col justify-between rounded-xl border border-ink-200/80 bg-ink-50/30 p-3 transition hover:border-brand-300 hover:bg-brand-50/30">
+        <div class="flex items-center justify-between">
+          <span class="inline-flex h-7 min-w-[2.5rem] items-center justify-center rounded-lg bg-brand-50 px-2 text-xs font-bold text-brand-700 ring-1 ring-inset ring-brand-200">{{ row.blood_type.code }}</span>
+          <span class="text-lg font-extrabold tabular-nums {% if row.available == 0 %}text-brand-600{% else %}text-ink-900{% endif %}">{{ row.available }}</span>
+        </div>
+        <div class="mt-2.5 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-ink-500">
+          <span>Res: <strong class="tabular-nums text-ink-700">{{ row.reserved }}</strong></span>
+          <span>Test: <strong class="tabular-nums text-ink-700">{{ row.quarantined }}</strong></span>
+          {% if row.expiring_soon %}<span class="font-semibold text-amber-600">&le;{{ window_days }}d: {{ row.expiring_soon }}</span>{% endif %}
+        </div>
+      </a>
+      {% empty %}
+      <div class="col-span-2 py-6">
+        {% include "components/empty_state.html" with empty_title="No blood types configured" empty_text="Add blood groups under Settings -> Blood Bank." %}
+      </div>
+      {% endfor %}
+    </div>
+
+    {# Tablet & Desktop table (hidden sm:block) #}
+    <div class="hidden overflow-x-auto sm:block">
       <table class="min-w-full text-sm">
         <thead>
-          <tr class="border-b border-ink-200">
-            <th scope="col" class="px-4 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-ink-500">Blood Group</th>
+          <tr class="border-b border-ink-200 bg-ink-50/40">
+            <th scope="col" class="px-5 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-ink-500">Blood Group</th>
             <th scope="col" class="px-4 py-2.5 text-right text-[11px] font-bold uppercase tracking-wider text-ink-500">Available</th>
             <th scope="col" class="px-4 py-2.5 text-right text-[11px] font-bold uppercase tracking-wider text-ink-500">Deferred &le;{{ window_days }}d</th>
             <th scope="col" class="px-4 py-2.5 text-right text-[11px] font-bold uppercase tracking-wider text-ink-500">Reserved</th>
-            <th scope="col" class="px-4 py-2.5 text-right text-[11px] font-bold uppercase tracking-wider text-ink-500">Quarantine / Testing</th>
+            <th scope="col" class="px-5 py-2.5 text-right text-[11px] font-bold uppercase tracking-wider text-ink-500">Quarantine / Testing</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-ink-100">
           {% for row in matrix %}
           <tr class="transition-colors hover:bg-ink-50/60">
-            <td class="px-4 py-3">
-              <a class="inline-flex items-center gap-2 font-semibold text-ink-900 transition hover:text-brand-600" href="{% url 'inventory:bag_list' %}?blood_type={{ row.blood_type.pk }}&amp;status=AVAILABLE&amp;expiry=active">
-                <span class="inline-flex h-7 w-11 items-center justify-center rounded-md bg-brand-50 text-xs font-bold text-brand-700 ring-1 ring-inset ring-brand-200">{{ row.blood_type.code }}</span>
+            <td class="px-5 py-3">
+              <a class="inline-flex items-center gap-2 font-semibold text-ink-900 transition hover:text-brand-600"
+                 href="{% url 'inventory:bag_list' %}?blood_type={{ row.blood_type.pk }}&amp;status=AVAILABLE&amp;expiry=active">
+                <span class="inline-flex h-7 w-11 items-center justify-center rounded-lg bg-brand-50 text-xs font-bold text-brand-700 ring-1 ring-inset ring-brand-200">{{ row.blood_type.code }}</span>
               </a>
             </td>
-            <td class="px-4 py-3 text-right tabular-nums {% if row.available == 0 %}font-bold text-brand-600{% else %}font-semibold text-ink-900{% endif %}">{{ row.available }}</td>
-            <td class="px-4 py-3 text-right tabular-nums {% if row.expiring_soon %}font-bold text-amber-600{% else %}text-ink-500{% endif %}">{{ row.expiring_soon }}</td>
-            <td class="px-4 py-3 text-right tabular-nums text-ink-700">{% if row.reserved %}{{ row.reserved }}{% else %}<span class="text-ink-300">&mdash;</span>{% endif %}</td>
-            <td class="px-4 py-3 text-right tabular-nums text-ink-500">{% if row.quarantined %}{{ row.quarantined }}{% else %}<span class="text-ink-300">&mdash;</span>{% endif %}</td>
+            <td class="px-4 py-3 text-right tabular-nums">
+              <a href="{% url 'inventory:bag_list' %}?blood_type={{ row.blood_type.pk }}&amp;status=AVAILABLE&amp;expiry=active"
+                 class="inline-block rounded-md px-2 py-0.5 transition hover:bg-ink-100 {% if row.available == 0 %}font-bold text-brand-600{% else %}font-bold text-ink-900{% endif %}">{{ row.available }}</a>
+            </td>
+            <td class="px-4 py-3 text-right tabular-nums">
+              {% if row.expiring_soon %}
+                <a href="{% url 'inventory:bag_list' %}?blood_type={{ row.blood_type.pk }}&amp;expiry=soon"
+                   class="inline-block rounded-md bg-amber-50 px-2 py-0.5 font-bold text-amber-700 ring-1 ring-inset ring-amber-200 transition hover:bg-amber-100">{{ row.expiring_soon }}</a>
+              {% else %}<span class="text-ink-300">&mdash;</span>{% endif %}
+            </td>
+            <td class="px-4 py-3 text-right tabular-nums">
+              {% if row.reserved %}
+                <a href="{% url 'inventory:bag_list' %}?blood_type={{ row.blood_type.pk }}&amp;status=RESERVED"
+                   class="inline-block rounded-md px-2 py-0.5 font-semibold text-sky-700 transition hover:bg-sky-50">{{ row.reserved }}</a>
+              {% else %}<span class="text-ink-300">&mdash;</span>{% endif %}
+            </td>
+            <td class="px-5 py-3 text-right tabular-nums">
+              {% if row.quarantined %}
+                <a href="{% url 'inventory:bag_list' %}?blood_type={{ row.blood_type.pk }}&amp;status=QUARANTINED,TESTING"
+                   class="inline-block rounded-md px-2 py-0.5 font-semibold text-violet-700 transition hover:bg-violet-50">{{ row.quarantined }}</a>
+              {% else %}<span class="text-ink-300">&mdash;</span>{% endif %}
+            </td>
           </tr>
           {% empty %}
           <tr><td colspan="5" class="px-4 py-10">
@@ -165,36 +139,141 @@
     </div>
   </div>
 
-  <div class="overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-sm">
+  {# Right rail: Deferred within alert window #}
+  <div class="flex flex-col overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-sm">
     <div class="flex items-center justify-between gap-2 border-b border-ink-100 bg-ink-50/50 px-5 py-3.5">
       <div class="min-w-0">
         <h2 class="text-sm font-bold text-ink-900">Deferred within {{ window_days }} days</h2>
-        <p class="mt-0.5 text-xs text-ink-500">Usable stock, earliest deferred first.</p>
+        <p class="mt-0.5 text-xs text-ink-500">Usable stock, earliest first.</p>
       </div>
       <a href="{% url 'inventory:bag_list' %}?expiry=soon" class="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-brand-600 transition hover:text-brand-700">Review all &rarr;</a>
     </div>
-    <ul class="max-h-[420px] divide-y divide-ink-100 overflow-y-auto">
+    <ul class="max-h-[420px] flex-1 divide-y divide-ink-100 overflow-y-auto">
       {% for bag in expiring_soon %}
-      <li class="flex items-center justify-between gap-3 px-5 py-3">
+      <li class="flex items-center justify-between gap-3 px-5 py-3 transition-colors hover:bg-ink-50/50">
         <div class="min-w-0">
-          <a href="{% url 'inventory:bag_detail' bag.pk %}" class="text-sm font-semibold text-ink-900 transition hover:text-brand-600">{{ bag.bag_code }}</a>
-          <p class="truncate text-xs text-ink-500">{{ bag.blood_type.code }} &middot; {{ bag.component }} &middot; {{ bag.location|default:"unspecified" }}</p>
+          <div class="flex items-center gap-2">
+            <a href="{% url 'inventory:bag_detail' bag.pk %}" class="truncate text-sm font-semibold text-ink-900 transition hover:text-brand-600">{{ bag.bag_code }}</a>
+            <span class="shrink-0 rounded bg-brand-50 px-1.5 py-0.5 text-[10px] font-bold text-brand-700">{{ bag.blood_type.code }}</span>
+          </div>
+          <p class="mt-0.5 truncate text-xs text-ink-500">{{ bag.component }} &middot; {{ bag.location|default:"unspecified" }}</p>
         </div>
-        <span class="shrink-0 rounded-md px-2 py-1 text-[11px] font-bold tabular-nums
+        <span class="shrink-0 rounded-lg px-2 py-1 text-[11px] font-bold tabular-nums
                      {% if bag.days_until_expiry <= 1 %}bg-brand-50 text-brand-700 ring-1 ring-inset ring-brand-200
                      {% else %}bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-200{% endif %}">
           {% if bag.days_until_expiry <= 0 %}today{% else %}{{ bag.days_until_expiry }}d{% endif %}
         </span>
       </li>
       {% empty %}
-      <li class="px-5 py-12 text-center text-sm text-ink-500">No bags deferred within the alert window.</li>
+      <li class="px-5 py-12 text-center text-sm text-ink-500">No bags deferred within {{ window_days }} days.</li>
       {% endfor %}
     </ul>
   </div>
 </div>
 
-<div class="mt-4 text-xs text-ink-500 bg-white rounded-2xl border border-ink-200 shadow-sm px-5 py-3">
-  Bag movements are only possible through audited state transitions.
-  Deferred bags can never re-enter usable stock without an authorized override (logged in the movement ledger).
+{# Secondary card: Open Demand vs Stock on Hand #}
+<div class="overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-sm">
+  <div class="flex flex-wrap items-center justify-between gap-3 border-b border-ink-100 bg-ink-50/50 px-5 py-3.5">
+    <div class="min-w-0">
+      <div class="flex flex-wrap items-center gap-2">
+        <h2 class="text-sm font-bold text-ink-900">Open Demand vs Stock on Hand</h2>
+        <span class="rounded-full bg-ink-100 px-2.5 py-0.5 text-[11px] font-semibold text-ink-700 tabular-nums">{{ demand_units }} unit{{ demand_units|pluralize }} owed</span>
+        {% if shortage_units %}
+        <span class="rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700 ring-1 ring-inset ring-amber-200 tabular-nums">{{ shortage_units }} short</span>
+        {% endif %}
+      </div>
+      <p class="mt-0.5 text-xs text-ink-500">Approved requests still awaiting allocation or issue against compatible in-date stock.</p>
+    </div>
+    <a href="{% url 'requests:list' %}" class="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-brand-600 transition hover:text-brand-700 sm:text-sm">All requests &rarr;</a>
+  </div>
+
+  {# Mobile cards (md:hidden) #}
+  <div class="divide-y divide-ink-100 md:hidden">
+    {% for row in demand %}
+    <div class="p-4 space-y-2.5">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <a class="text-sm font-semibold text-ink-900 hover:text-brand-600" href="{% url 'requests:detail' row.request.pk %}"
+             hx-get="{% url 'requests:detail' row.request.pk %}" hx-target="#modal-root" hx-swap="innerHTML">{{ row.request.request_code }}</a>
+          <p class="text-xs text-ink-500">{{ row.request.organization.name }}</p>
+        </div>
+        <span class="inline-flex items-center gap-1 rounded-lg bg-brand-50 px-2 py-0.5 text-xs font-bold text-brand-700 ring-1 ring-inset ring-brand-200">
+          {{ row.item.blood_type.code }} <span class="font-normal text-ink-600">&middot; {{ row.item.component.name }}</span>
+        </span>
+      </div>
+      <div class="grid grid-cols-3 gap-2 rounded-xl bg-ink-50/70 px-3 py-2 text-center text-xs">
+        <div><span class="block text-[10px] uppercase text-ink-400">Owed</span><strong class="tabular-nums text-amber-700">{{ row.outstanding }}</strong></div>
+        <div><span class="block text-[10px] uppercase text-ink-400">Reserved</span><strong class="tabular-nums text-ink-700">{{ row.in_flight }}</strong></div>
+        <div><span class="block text-[10px] uppercase text-ink-400">Free</span><strong class="tabular-nums text-ink-900">{{ row.compatible }}</strong></div>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span class="text-ink-400">Due {{ row.request.required_by|date:"Y-m-d H:i" }}</span>
+        {% if not row.rules_configured %}
+          <span class="rounded-full border border-brand-200 bg-brand-50 px-2.5 py-0.5 text-[11px] font-semibold text-brand-700">Rules not configured</span>
+        {% elif row.shortage %}
+          <span class="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700">Short {{ row.shortage }} unit(s)</span>
+        {% elif not row.reservable %}
+          <span class="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-[11px] font-semibold text-sky-700">Reserved, awaiting issue</span>
+        {% else %}
+          <span class="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">Ready to reserve</span>
+        {% endif %}
+      </div>
+    </div>
+    {% empty %}
+    <div class="px-4 py-8 text-center text-sm text-ink-500">No approved request is waiting on stock.</div>
+    {% endfor %}
+  </div>
+
+  {# Desktop table (hidden md:block) #}
+  <div class="hidden overflow-x-auto md:block">
+    <table class="min-w-full text-sm">
+      <thead>
+        <tr class="border-b border-ink-200 bg-ink-50/40">
+          <th scope="col" class="px-5 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-ink-500">Request</th>
+          <th scope="col" class="px-4 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-ink-500">Organization</th>
+          <th scope="col" class="px-4 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-ink-500">Needed</th>
+          <th scope="col" class="px-4 py-2.5 text-right text-[11px] font-bold uppercase tracking-wider text-ink-500">Owed</th>
+          <th scope="col" class="px-4 py-2.5 text-right text-[11px] font-bold uppercase tracking-wider text-ink-500">Reserved</th>
+          <th scope="col" class="px-4 py-2.5 text-right text-[11px] font-bold uppercase tracking-wider text-ink-500">Free Stock</th>
+          <th scope="col" class="px-5 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-ink-500">Position</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-ink-100">
+        {% for row in demand %}
+        <tr class="align-middle transition-colors hover:bg-ink-50/60">
+          <td class="px-5 py-3">
+            <a class="font-semibold text-ink-900 transition hover:text-brand-600" href="{% url 'requests:detail' row.request.pk %}"
+               hx-get="{% url 'requests:detail' row.request.pk %}" hx-target="#modal-root" hx-swap="innerHTML">{{ row.request.request_code }}</a>
+            <span class="block text-[11px] text-ink-400">by {{ row.request.required_by|date:"Y-m-d H:i" }}</span>
+          </td>
+          <td class="px-4 py-3 text-ink-600">{{ row.request.organization.name }}</td>
+          <td class="px-4 py-3">
+            <span class="inline-flex items-center rounded-md bg-brand-50 px-1.5 py-0.5 text-xs font-bold text-brand-700 ring-1 ring-inset ring-brand-200">{{ row.item.blood_type.code }}</span>
+            <span class="ml-1 text-xs text-ink-600">{{ row.item.component.name }}</span>
+          </td>
+          <td class="px-4 py-3 text-right font-semibold tabular-nums text-amber-700">{{ row.outstanding }}</td>
+          <td class="px-4 py-3 text-right tabular-nums text-ink-500">{{ row.in_flight }}</td>
+          <td class="px-4 py-3 text-right font-medium tabular-nums text-ink-800">{{ row.compatible }}</td>
+          <td class="px-5 py-3">
+            {% if not row.rules_configured %}
+              <span class="inline-flex rounded-full border border-brand-200 bg-brand-50 px-2.5 py-0.5 text-xs font-semibold text-brand-700">Rules not configured</span>
+            {% elif row.shortage %}
+              <span class="inline-flex rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">Short {{ row.shortage }} unit(s)</span>
+              {% if row.request.is_emergency %}<span class="mt-0.5 block text-[11px] font-medium text-brand-700">Emergency &mdash; notify donors on request</span>{% endif %}
+            {% elif not row.reservable %}
+              <span class="inline-flex rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700">Reserved, awaiting issue</span>
+            {% else %}
+              <span class="inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">Stock ready to reserve</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="px-5 py-8 text-center text-sm text-ink-500">
+          No approved request is waiting on stock.
+        </td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
 </div>
 {% endblock %}
