@@ -19,7 +19,7 @@ class DonorForm(StyledModelForm):
         model = Donor
         fields = [
             "first_name", "middle_name", "last_name", "suffix", "date_of_birth", "sex",
-            "contact_number", "email", "address", "municipality", "province",
+            "contact_number", "address", "municipality", "province",
             "emergency_contact_name", "emergency_contact_phone", "blood_type", "status",
         ]
         widgets = {
@@ -52,7 +52,7 @@ class DonorSelfProfileForm(StyledModelForm):
 
     class Meta:
         model = Donor
-        fields = ["contact_number", "email", "address", "municipality", "province",
+        fields = ["contact_number", "address", "municipality", "province",
                   "emergency_contact_name", "emergency_contact_phone"]
 
 

@@ -93,7 +93,7 @@ class RegistrationRequest(models.Model):
     middle_name = models.CharField(max_length=150, blank=True)
     last_name = models.CharField(max_length=150)
     username = models.CharField(max_length=150)
-    email = models.EmailField()
+    email = models.EmailField(blank=True, default="")
     phone = models.CharField(max_length=30)
     role = models.CharField(max_length=20, choices=EligibleRole.choices)
 

@@ -84,7 +84,7 @@ class ProfileForm(StyledFormMixin, forms.ModelForm):
 
     class Meta:
         model = User
-        fields = ["first_name", "middle_name", "last_name", "email", "phone"]
+        fields = ["first_name", "middle_name", "last_name", "phone"]
 
 
 class AdminUserForm(StyledFormMixin, forms.ModelForm):
@@ -96,7 +96,7 @@ class AdminUserForm(StyledFormMixin, forms.ModelForm):
 
     class Meta:
         model = User
-        fields = ["username", "first_name", "middle_name", "last_name", "email", "phone",
+        fields = ["username", "first_name", "middle_name", "last_name", "phone",
                   "role", "is_active", "is_locked"]
 
     def clean(self):
@@ -158,7 +158,7 @@ class RegistrationForm(StyledFormMixin, forms.ModelForm):
 
     class Meta:
         model = RegistrationRequest
-        fields = ["role", "first_name", "middle_name", "last_name", "username", "email",
+        fields = ["role", "first_name", "middle_name", "last_name", "username",
                   "phone", "sex", "blood_type", "date_of_birth", "address", "municipality",
                   "province", "organization_name"]
         widgets = {
@@ -267,12 +267,6 @@ class RegistrationForm(StyledFormMixin, forms.ModelForm):
             raise ValidationError("That username is already taken.")
         return username
 
-    def clean_email(self):
-        email = self.cleaned_data["email"].strip()
-        if User.objects.filter(email__iexact=email).exists():
-            raise ValidationError("An account with this email already exists.")
-        return email
-
     def clean_phone(self):
         phone = self.cleaned_data["phone"]
         validate_ph_mobile(phone)  # required so the approval SMS can reach the applicant
@@ -321,7 +315,7 @@ class RegistrationForm(StyledFormMixin, forms.ModelForm):
         if p1 and p2 and p1 != p2:
             self.add_error("password2", "Passwords do not match.")
         elif p1:
-            probe = User(username=cleaned.get("username", ""), email=cleaned.get("email", ""))
+            probe = User(username=cleaned.get("username", ""))
             try:
                 validate_password(p1, probe)
             except ValidationError as exc:
@@ -356,7 +350,6 @@ class RegistrationForm(StyledFormMixin, forms.ModelForm):
         ("middle_name", "Middle name", ""),
         ("last_name", "Last name", ""),
         ("username", "Username", ""),
-        ("email", "Email address", ""),
         ("phone", "Mobile number", ""),
         ("date_of_birth", "Date of birth", User.Role.DONOR),
         ("sex", "Sex", User.Role.DONOR),

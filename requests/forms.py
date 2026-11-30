@@ -74,7 +74,7 @@ class RequestItemAddForm(StyledModelForm):
 class OrganizationForm(StyledModelForm):
     class Meta:
         model = Organization
-        fields = ["name", "org_type", "address", "contact_number", "email", "license_number", "is_active"]
+        fields = ["name", "org_type", "address", "contact_number", "license_number", "is_active"]
 
 
 class RejectForm(forms.Form):
