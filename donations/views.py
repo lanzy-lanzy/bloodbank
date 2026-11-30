@@ -93,15 +93,53 @@ class DonationCreateView(StaffRequiredMixin, View):
 
 
 class DonationDetailView(StaffRequiredMixin, View):
+    WORKFLOW_STEPS = [
+        ("REGISTERED", "Registered"),
+        ("SCREENING", "Screening"),
+        ("APPROVED", "Approved"),
+        ("COLLECTED", "Collected"),
+        ("TESTING", "Testing"),
+        ("RELEASED", "Released"),
+    ]
+
     def get(self, request, pk):
         donation = get_object_or_404(
             Donation.objects.select_related("donor", "blood_type", "staff", "appointment", "screening"), pk=pk
         )
         collection_form = CollectionForm() if donation.status == "APPROVED" else None
-        bags = donation.blood_bags.select_related("blood_type", "component")
+        bags = list(donation.blood_bags.select_related("blood_type", "component"))
+        has_released_bag = any(b.released_at is not None for b in bags)
+
+        raw_transitions = list(donation.TRANSITIONS.get(donation.status, []))
+        # APPROVED -> COLLECTED must go through the Record Blood Collection form so a
+        # blood bag is created and per-bag reward points are awarded atomically.
+        if donation.status == Donation.Status.APPROVED and "COLLECTED" in raw_transitions:
+            raw_transitions.remove("COLLECTED")
+        # RELEASED requires a linked blood bag to pass inventory release first.
+        if "RELEASED" in raw_transitions and not has_released_bag:
+            raw_transitions.remove("RELEASED")
+
+        step_keys = [k for k, _ in self.WORKFLOW_STEPS]
+        current_idx = step_keys.index(donation.status) if donation.status in step_keys else -1
+        workflow_steps = [
+            {
+                "key": key,
+                "label": label,
+                "state": (
+                    "done" if (current_idx >= 0 and idx < current_idx)
+                    else ("current" if idx == current_idx else "upcoming")
+                ),
+            }
+            for idx, (key, label) in enumerate(self.WORKFLOW_STEPS)
+        ]
+
         return render_any(request, "donations/detail.html", {
-            "donation": donation, "collection_form": collection_form, "bags": bags,
-            "transitions": donation.TRANSITIONS.get(donation.status, []),
+            "donation": donation,
+            "collection_form": collection_form,
+            "bags": bags,
+            "has_released_bag": has_released_bag,
+            "transitions": raw_transitions,
+            "workflow_steps": workflow_steps,
             "transactions": [t for bag in bags for t in bag.transactions.select_related("actor")][:20],
             "modal_maxw": "max-w-5xl",
         }, modal_title=f"Donation {donation.donation_code}")

@@ -16,6 +16,32 @@
   {% endif %}
 </div>
 
+{# ---- Donation lifecycle progress stepper ---- #}
+<div class="mb-4 bg-white rounded-2xl border border-ink-200 shadow-sm px-5 py-4">
+  <p class="text-[11px] font-semibold uppercase tracking-wider text-ink-500 mb-3">Donation Status Workflow</p>
+  <ol class="grid grid-cols-2 sm:grid-cols-6 gap-2">
+    {% for step in workflow_steps %}
+      <li class="flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold
+        {% if step.state == 'done' %}border-emerald-200 bg-emerald-50 text-emerald-800
+        {% elif step.state == 'current' %}border-brand-300 bg-brand-50 text-brand-700 ring-1 ring-brand-300/60
+        {% else %}border-ink-200 bg-ink-50/50 text-ink-500{% endif %}">
+        <span class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold
+          {% if step.state == 'done' %}bg-emerald-600 text-white
+          {% elif step.state == 'current' %}bg-brand-600 text-white
+          {% else %}bg-ink-200 text-ink-600{% endif %}">
+          {% if step.state == 'done' %}&#10003;{% else %}{{ forloop.counter }}{% endif %}
+        </span>
+        <span class="truncate">{{ step.label }}</span>
+      </li>
+    {% endfor %}
+  </ol>
+  {% if donation.status == "DEFERRED" or donation.status == "REJECTED" or donation.status == "CANCELLED" %}
+    <p class="mt-2.5 text-xs font-medium text-brand-700">
+      This donation closed as <strong>{{ donation.get_status_display }}</strong>.
+    </p>
+  {% endif %}
+</div>
+
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
   <!-- Info panel -->
   <div class="lg:col-span-2 bg-white rounded-2xl border border-ink-200 shadow-sm p-6">
@@ -89,6 +115,17 @@
   <!-- Transitions -->
   <div class="bg-white rounded-2xl border border-ink-200 shadow-sm p-6 self-start">
     <h2 class="text-sm font-semibold uppercase tracking-wide text-ink-500 mb-4">Move to status</h2>
+    {% if donation.status == "APPROVED" %}
+      <div class="mb-3 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 text-xs text-emerald-900">
+        <strong>Next step:</strong> Complete the <em>Record blood collection</em> form below to mark this donation as Collected, create the blood bag, and award donor points.
+      </div>
+    {% elif donation.status == "COLLECTED" or donation.status == "TESTING" %}
+      {% if not has_released_bag %}
+        <div class="mb-3 rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-xs text-amber-900">
+          <strong>Release via Inventory:</strong> Complete required safety tests and release the linked blood bag below; this donation will automatically move to <strong>Released</strong>.
+        </div>
+      {% endif %}
+    {% endif %}
     {% if transitions %}
       <div class="space-y-3">
         {% for t in transitions %}
@@ -230,10 +267,10 @@
           <td class="px-4 py-3 border-t border-ink-100 text-ink-700 whitespace-nowrap">
             {{ t.get_transaction_type_display }}
             <span class="text-ink-400">·</span>
-            {{ t.previous_status|default:"—" }} &rarr; {{ t.new_status }}
+            {% if t.previous_status %}{{ t.previous_status|display_status }}{% else %}—{% endif %} &rarr; {{ t.new_status|display_status }}
           </td>
           <td class="px-4 py-3 border-t border-ink-100 text-ink-600">{{ t.actor.full_name|default:"system" }}</td>
-          <td class="px-4 py-3 border-t border-ink-100 text-ink-500">{{ t.reason|default:"—" }}</td>
+          <td class="px-4 py-3 border-t border-ink-100 text-ink-500">{% if t.reason %}{{ t.reason|defer_text }}{% else %}—{% endif %}</td>
         </tr>
         {% endfor %}
       </tbody>

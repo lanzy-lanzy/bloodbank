@@ -12,6 +12,7 @@
 </div>
 
 {% if donor %}
+{% url 'rewards:my_rewards' as rewards_url %}
 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
   {% include "components/stat_card.html" with stat_label="Donations" stat_value=donations|length stat_color="rose" %}
   {% include "components/stat_card.html" with stat_label="Points balance" stat_value=donor.points_balance stat_sub="See rewards for redemptions" stat_color="violet" stat_href=rewards_url %}

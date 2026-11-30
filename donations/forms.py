@@ -22,7 +22,11 @@ class CollectionForm(StyledFormMixin, forms.Form):
     which creates the BloodBag; there is no model instance to bind here.
     """
 
-    component = forms.ModelChoiceField(queryset=BloodComponent.objects.filter(is_active=True))
+    component = forms.ModelChoiceField(queryset=BloodComponent.objects.none())
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["component"].queryset = BloodComponent.blood_only_active()
     volume_ml = forms.IntegerField(min_value=1, max_value=1000, initial=450)
     collected_at = forms.DateTimeField(
         required=True,
