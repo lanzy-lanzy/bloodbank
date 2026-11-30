@@ -27,8 +27,6 @@
         <span>Deferred {{ bag.expires_at|date:"Y-m-d H:i" }}</span>
         <span class="rounded-md px-1.5 py-0.5 text-xs font-semibold tabular-nums {% if bag.days_until_expiry <= 3 %}bg-brand-50 text-brand-700{% elif bag.days_until_expiry <= 7 %}bg-amber-50 text-amber-700{% else %}bg-ink-100 text-ink-600{% endif %}">{{ bag.days_until_expiry }}d left</span>
       {% endif %}
-      <span>&middot;</span>
-      <span>Screening: <strong class="font-semibold text-ink-700">{{ bag.get_screening_status_display }}</strong></span>
     </p>
   </div>
   <div class="flex flex-wrap items-center gap-2">
@@ -40,8 +38,364 @@
   </div>
 </div>
 
+{# 3-Step Release Progress Strip #}
+<div class="mb-5 grid grid-cols-1 gap-2 rounded-2xl border border-ink-200 bg-white p-3.5 shadow-sm sm:grid-cols-3 sm:gap-3">
+  {% for step in checklist.workflow_steps %}
+  <div class="flex items-center gap-3 rounded-xl px-3 py-2 {% if step.state == 'current' %}bg-brand-50/70 ring-1 ring-inset ring-brand-200{% elif step.state == 'done' %}bg-emerald-50/60 ring-1 ring-inset ring-emerald-200/80{% else %}bg-ink-50/50{% endif %}">
+    <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold
+                 {% if step.state == 'done' %}bg-emerald-600 text-white
+                 {% elif step.state == 'current' %}bg-brand-600 text-white
+                 {% else %}bg-ink-200 text-ink-600{% endif %}">
+      {% if step.state == 'done' %}&#10003;{% else %}{{ forloop.counter }}{% endif %}
+    </span>
+    <div class="min-w-0">
+      <p class="truncate text-xs font-bold {% if step.state == 'current' %}text-brand-800{% elif step.state == 'done' %}text-emerald-900{% else %}text-ink-600{% endif %}">{{ step.label }}</p>
+      <p class="truncate text-[11px] text-ink-500">{{ step.sub }}</p>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
 <div class="grid grid-cols-1 gap-5 xl:grid-cols-3">
-  {# Left column: Bag details, Allocations, Ledger #}
+  {# Main Column (Top on mobile & main 2/3 on desktop): Screening + Release Workflow #}
+  <div class="space-y-5 xl:col-span-2">
+
+    {# Primary Release CTA when all required tests are passed & verified #}
+    {% if checklist.ready_to_release %}
+    <div class="rounded-2xl border border-emerald-300 bg-emerald-50/80 p-5 shadow-sm" x-data="{ confirmOpen: false }">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">
+            All Checks Passed
+          </span>
+          <h2 class="mt-2 text-base font-bold text-emerald-950">Ready to Release to Available Stock</h2>
+          <p class="mt-0.5 text-xs text-emerald-800 sm:text-sm">
+            All {{ checklist.required_total }} required safety test(s) are non-reactive and verified.
+            Releasing makes <strong>{{ bag.bag_code }}</strong> reservable and issuable for patient requests.
+          </p>
+        </div>
+      </div>
+      <form method="post" action="{% url 'inventory:bag_release' bag.pk %}" @submit.prevent="confirmOpen = true"
+            class="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
+        {% csrf_token %}
+        <input type="hidden" name="confirm" value="RELEASE">
+        <input type="text" name="reason" maxlength="255" placeholder="Release note (optional)"
+               class="w-full flex-1 rounded-xl border border-emerald-300 bg-white px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none">
+        <button type="submit" class="shrink-0 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700">
+          Release Bag to Available
+        </button>
+        {% include "components/confirmation.html" with confirm_title="Release blood bag to inventory?" confirm_text=bag.bag_code|add:" will move to AVAILABLE and become reservable/issuable. Required test results are re-validated at release time." confirm_button="Confirm Release" %}
+      </form>
+    </div>
+    {% elif can_release and bag.is_expired_by_date %}
+    <div class="rounded-2xl border border-brand-200 bg-brand-50 p-4 text-sm text-brand-800">
+      <strong>Cannot release:</strong> this bag is past its deferred date ({{ bag.expires_at|date:"Y-m-d H:i" }}). Move it to Deferred or Discarded below.
+    </div>
+    {% endif %}
+
+    {# Unified Safety Screening & Quick Verification Panel #}
+    <div class="overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-sm"
+         x-data="{
+           fillNonReactive() {
+             this.$el.querySelectorAll('select[data-batch-status]').forEach(sel => {
+               if (!sel.value) {
+                 sel.value = 'NON_REACTIVE';
+                 const target = document.getElementById(sel.dataset.resultTarget);
+                 if (target && !target.value) target.value = sel.dataset.defaultResult || 'Non-reactive';
+               }
+             });
+           }
+         }">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-ink-100 bg-ink-50/50 px-5 py-3.5">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="text-sm font-bold text-ink-900">Safety Screening &amp; Release Checklist</h2>
+            {% if checklist.required_total %}
+              <span class="rounded-full px-2.5 py-0.5 text-[11px] font-bold tabular-nums {% if checklist.verified_count == checklist.required_total %}bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200{% else %}bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-200{% endif %}">
+                {{ checklist.verified_count }} / {{ checklist.required_total }} verified
+              </span>
+            {% endif %}
+          </div>
+          <p class="mt-0.5 text-xs text-ink-500">
+            {% if bag.status == "QUARANTINED" or bag.status == "TESTING" %}
+              {% if checklist.ready_to_release %}
+                All required tests are verified — release the bag above.
+              {% else %}
+                Record results for all required tests below and verify them to unlock release.
+              {% endif %}
+            {% else %}
+              Recorded safety screening status for this unit.
+            {% endif %}
+          </p>
+        </div>
+
+        {% if checklist.unverified_results %}
+          {% if bag.status == "QUARANTINED" or bag.status == "TESTING" %}
+        <form method="post" action="{% url 'inventory:tests_verify_all' bag.pk %}">
+          {% csrf_token %}
+          <button type="submit"
+                  class="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-1.5 text-xs font-semibold text-amber-800 shadow-sm transition hover:bg-amber-100">
+            &#10003; Verify All Passed ({{ checklist.unverified_results|length }})
+          </button>
+        </form>
+          {% endif %}
+        {% endif %}
+      </div>
+
+      <form id="batch-screening-form" method="post" action="{% url 'inventory:bag_screening' bag.pk %}">
+        {% csrf_token %}
+      </form>
+
+      {# Mobile checklist cards (md:hidden) #}
+      <div class="divide-y divide-ink-100 md:hidden">
+        {% for item in checklist.items %}
+        <div class="p-4 space-y-2.5">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <p class="text-sm font-semibold text-ink-900">{{ item.test_type.name }}</p>
+              <span class="text-[11px] text-ink-400">{{ item.test_type.get_category_display }} &middot; {% if item.test_type.is_required %}Required{% else %}Optional{% endif %}</span>
+            </div>
+            {% if item.state == "verified" %}
+              <span class="shrink-0 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200">&#10003; Verified</span>
+            {% elif item.state == "unverified" %}
+              <span class="shrink-0 rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700 ring-1 ring-inset ring-amber-200">Awaiting verify</span>
+            {% elif item.state == "unacceptable" %}
+              {% include "components/status_badge.html" with status=item.latest.result_status %}
+            {% else %}
+              <span class="shrink-0 rounded-full bg-ink-100 px-2.5 py-0.5 text-[11px] font-medium text-ink-600">Not recorded</span>
+            {% endif %}
+          </div>
+
+          {% if item.state == "unverified" %}
+            <div class="flex items-center justify-between gap-2 rounded-xl bg-amber-50/70 px-3 py-2 text-xs">
+              <span class="text-ink-700">Result: <strong>{{ item.latest.result|default:"Non-reactive" }}</strong></span>
+              <form method="post" action="{% url 'inventory:test_verify' bag.pk item.latest.pk %}">
+                {% csrf_token %}
+                <button type="submit" class="rounded-lg bg-amber-600 px-3 py-1 text-xs font-semibold text-white hover:bg-amber-700">Verify</button>
+              </form>
+            </div>
+          {% elif item.state == "verified" %}
+            <p class="text-xs text-ink-500">
+              Result: <strong class="text-ink-700">{{ item.latest.result|default:"Non-reactive" }}</strong>
+              &middot; Verified by {{ item.latest.verified_by.get_username }} ({{ item.latest.verified_at|date:"m-d H:i" }})
+            </p>
+          {% elif bag.status == "QUARANTINED" or bag.status == "TESTING" %}
+            <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <select form="batch-screening-form" name="status_{{ item.test_type.pk }}" data-batch-status
+                      data-result-target="mob-res-{{ item.test_type.pk }}" data-default-result="{{ item.default_result }}"
+                      class="w-full rounded-xl border border-ink-300 px-3 py-2 text-xs focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 focus:outline-none">
+                <option value="">-- Select result --</option>
+                {% for val, label in result_status_choices %}
+                  <option value="{{ val }}">{{ label }}</option>
+                {% endfor %}
+              </select>
+              <input id="mob-res-{{ item.test_type.pk }}" form="batch-screening-form" type="text"
+                     name="result_{{ item.test_type.pk }}" placeholder="Value (e.g. {{ item.default_result }})"
+                     class="w-full rounded-xl border border-ink-300 px-3 py-2 text-xs focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 focus:outline-none">
+            </div>
+          {% endif %}
+        </div>
+        {% empty %}
+        <div class="p-5 text-sm text-ink-500">No test types configured. Define them under Settings &rarr; Blood Bank.</div>
+        {% endfor %}
+      </div>
+
+      {# Desktop checklist table (hidden md:block) #}
+      <div class="hidden overflow-x-auto md:block">
+        <table class="min-w-full text-sm">
+          <thead>
+            <tr class="border-b border-ink-200 bg-ink-50/40">
+              <th scope="col" class="px-5 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-ink-500">Test</th>
+              <th scope="col" class="px-4 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-ink-500">Result &amp; Entry</th>
+              <th scope="col" class="px-5 py-2.5 text-right text-[11px] font-bold uppercase tracking-wider text-ink-500">Verification</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-ink-100">
+            {% for item in checklist.items %}
+            <tr class="align-middle transition-colors hover:bg-ink-50/40">
+              <td class="px-5 py-3">
+                <div class="flex items-center gap-2">
+                  <span class="font-semibold text-ink-900">{{ item.test_type.name }}</span>
+                  {% if item.test_type.is_required %}
+                    <span class="rounded bg-brand-50 px-1.5 py-0.5 text-[10px] font-bold uppercase text-brand-700">Required</span>
+                  {% else %}
+                    <span class="text-[11px] text-ink-400">Optional</span>
+                  {% endif %}
+                </div>
+                <span class="block text-[11px] text-ink-400">{{ item.test_type.get_category_display }}</span>
+              </td>
+
+              <td class="px-4 py-3">
+                {% if item.state == "verified" or item.state == "unverified" %}
+                  <div class="flex items-center gap-2">
+                    {% include "components/status_badge.html" with status=item.latest.result_status %}
+                    {% if item.latest.result %}<span class="text-xs text-ink-600">{{ item.latest.result }}</span>{% endif %}
+                  </div>
+                {% elif bag.status == "QUARANTINED" or bag.status == "TESTING" %}
+                  <div class="flex items-center gap-2">
+                    <select form="batch-screening-form" name="status_{{ item.test_type.pk }}" data-batch-status
+                            data-result-target="desk-res-{{ item.test_type.pk }}" data-default-result="{{ item.default_result }}"
+                            class="w-44 rounded-lg border border-ink-300 px-2.5 py-1.5 text-xs focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 focus:outline-none">
+                      <option value="">-- Select result --</option>
+                      {% for val, label in result_status_choices %}
+                        <option value="{{ val }}">{{ label }}</option>
+                      {% endfor %}
+                    </select>
+                    <input id="desk-res-{{ item.test_type.pk }}" form="batch-screening-form" type="text"
+                           name="result_{{ item.test_type.pk }}" placeholder="{{ item.default_result }}"
+                           class="w-36 rounded-lg border border-ink-300 px-2.5 py-1.5 text-xs focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 focus:outline-none">
+                  </div>
+                  {% if item.state == "unacceptable" %}
+                    <span class="mt-1 block text-[11px] font-medium text-brand-600">Previous: {{ item.latest.get_result_status_display }} &mdash; enter retest above</span>
+                  {% endif %}
+                {% elif item.latest %}
+                  {% include "components/status_badge.html" with status=item.latest.result_status %}
+                {% else %}
+                  <span class="text-xs text-ink-400">Not done</span>
+                {% endif %}
+              </td>
+
+              <td class="px-5 py-3 text-right text-xs whitespace-nowrap">
+                {% if item.state == "verified" %}
+                  <span class="inline-flex items-center gap-1 font-medium text-emerald-700">&#10003; {{ item.latest.verified_by.get_username }} &middot; {{ item.latest.verified_at|date:"m-d H:i" }}</span>
+                {% elif item.state == "unverified" %}
+                  <form method="post" action="{% url 'inventory:test_verify' bag.pk item.latest.pk %}" class="inline">
+                    {% csrf_token %}
+                    <button type="submit" class="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800 transition hover:bg-amber-100">
+                      Verify
+                    </button>
+                  </form>
+                {% elif item.latest %}
+                  <span class="text-ink-400">{{ item.latest.performed_by.get_username|default:"?" }}</span>
+                {% else %}
+                  <span class="text-ink-300">&mdash;</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="3" class="px-5 py-6 text-sm text-ink-500">No test types configured. Define them under Settings &rarr; Blood Bank.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      {% if bag.status == "QUARANTINED" or bag.status == "TESTING" %}
+        {% if checklist.missing or checklist.unacceptable %}
+        <div class="flex flex-wrap items-center justify-between gap-3 border-t border-ink-100 bg-ink-50/50 px-5 py-3.5">
+          <div class="flex flex-wrap items-center gap-3">
+            <button type="button" @click="fillNonReactive()"
+                    class="rounded-lg border border-ink-300 bg-white px-3 py-1.5 text-xs font-semibold text-ink-700 transition hover:bg-ink-50">
+              Select Non-reactive for Pending
+            </button>
+            <label class="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-ink-700">
+              <input form="batch-screening-form" type="checkbox" name="verify_now" value="1"
+                     class="h-4 w-4 rounded border-ink-300 text-brand-600 focus:ring-brand-500">
+              Verify non-reactive results on save
+            </label>
+          </div>
+          <button form="batch-screening-form" type="submit"
+                  class="rounded-xl bg-brand-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-brand-700 sm:text-sm">
+            Save Screening Results
+          </button>
+        </div>
+        {% endif %}
+
+        <details class="border-t border-ink-100 bg-ink-50/30">
+          <summary class="cursor-pointer select-none px-5 py-3 text-xs font-semibold text-ink-600 transition hover:text-brand-600">
+            Single-test entry / retest with notes (Record Test Result)
+          </summary>
+          <div class="border-t border-ink-100 px-5 py-4">
+            <form method="post" action="{% url 'inventory:bag_test' bag.pk %}"
+                  class="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 xl:grid-cols-5">
+              {% csrf_token %}
+              {% include "components/form_errors.html" with form=test_form %}
+              <div>{% include "components/field.html" with field=test_form.test_type %}</div>
+              <div>{% include "components/field.html" with field=test_form.result %}</div>
+              <div>{% include "components/field.html" with field=test_form.result_status %}</div>
+              <div>{% include "components/field.html" with field=test_form.notes %}</div>
+              <div><button type="submit" class="w-full rounded-xl bg-ink-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-ink-700">Save Result</button></div>
+            </form>
+          </div>
+        </details>
+      {% endif %}
+    </div>
+
+    {# Other Status Transitions (Discard, Reject, Deferred, etc.) #}
+    <div class="overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-sm">
+      <div class="border-b border-ink-100 bg-ink-50/50 px-5 py-3.5">
+        <h2 class="text-sm font-bold text-ink-900">Other Transitions</h2>
+        <p class="mt-0.5 text-xs text-ink-500">Move the bag to another status (e.g. discard or reject if screening fails).</p>
+      </div>
+      <div class="p-5">
+        {% with choices=transition_form.new_status.field.choices %}
+        {% if choices|length > 1 %}
+        <div x-data="{ status: '' }">
+          <form method="post" action="{% url 'inventory:bag_transition' bag.pk %}"
+                class="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {% csrf_token %}
+            <div>
+              <label for="trans-status" class="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-ink-500">New Status</label>
+              <select id="trans-status" name="new_status" x-model="status" class="w-full rounded-xl border border-ink-300 px-3 py-2 text-sm transition focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 focus:outline-none">
+                {% for value, label in choices %}
+                  {% if value %}<option value="{{ value }}">{{ label }}</option>{% endif %}
+                {% endfor %}
+              </select>
+            </div>
+            <div class="xl:col-span-2">
+              <label for="trans-reason" class="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-ink-500">Reason <span class="font-normal lowercase text-ink-400">(required for discarded / rejected)</span></label>
+              <input id="trans-reason" type="text" name="reason" maxlength="255" x-bind:required="status === 'DISCARDED' || status === 'REJECTED'"
+                     class="w-full rounded-xl border border-ink-300 px-3 py-2 text-sm transition focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 focus:outline-none">
+            </div>
+            <input type="hidden" name="confirm" x-bind:value="status === 'DISCARDED' || status === 'REJECTED' ? 'YES' : ''">
+            <div>
+              <button type="submit" x-bind:class="status === 'DISCARDED' || status === 'REJECTED' ? 'bg-brand-600 hover:bg-brand-700' : 'bg-ink-900 hover:bg-ink-700'"
+                      class="w-full rounded-xl px-4 py-2 text-sm font-semibold text-white shadow-sm transition">Apply Transition</button>
+            </div>
+          </form>
+        </div>
+        {% else %}
+        <p class="text-sm text-ink-500">No further transitions are allowed from status <strong>{{ bag.status|display_status }}</strong> (terminal state).</p>
+        {% endif %}
+        {% endwith %}
+      </div>
+    </div>
+
+    {# Test Result History #}
+    {% if test_results %}
+    <details class="overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-sm">
+      <summary class="flex cursor-pointer select-none items-center justify-between bg-ink-50/50 px-5 py-3.5 text-sm font-bold text-ink-900 hover:text-brand-600">
+        <span>Test Result History ({{ test_results|length }})</span>
+        <span class="text-xs font-medium text-ink-500">Expand &darr;</span>
+      </summary>
+      <div class="overflow-x-auto border-t border-ink-100">
+        <table class="min-w-full text-sm">
+          <thead>
+            <tr class="border-b border-ink-200 bg-ink-50/40">
+              <th scope="col" class="px-5 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-ink-500">Test</th>
+              <th scope="col" class="px-4 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-ink-500">Result</th>
+              <th scope="col" class="px-4 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-ink-500">Status</th>
+              <th scope="col" class="px-4 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-ink-500">Performed by</th>
+              <th scope="col" class="px-5 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-ink-500">Verified by</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-ink-100">
+            {% for r in test_results %}
+            <tr>
+              <td class="px-5 py-2.5 font-medium text-ink-700">{{ r.test_type.name }}</td>
+              <td class="px-4 py-2.5 text-ink-600">{{ r.result|default:"—" }}</td>
+              <td class="px-4 py-2.5">{% include "components/status_badge.html" with status=r.result_status %}</td>
+              <td class="px-4 py-2.5 text-xs tabular-nums text-ink-500">{{ r.performed_by.get_username|default:"—" }} &middot; {{ r.performed_at|date:"Y-m-d H:i" }}</td>
+              <td class="px-5 py-2.5 text-xs tabular-nums {% if r.verified_by %}text-emerald-600{% else %}text-ink-400{% endif %}">{{ r.verified_by.get_username|default:"not verified" }}{% if r.verified_at %} &middot; {{ r.verified_at|date:"Y-m-d H:i" }}{% endif %}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </details>
+    {% endif %}
+  </div>
+
+  {# Side Column: Bag Details, Allocations, Movement Ledger #}
   <div class="space-y-5">
     <div class="overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-sm">
       <div class="border-b border-ink-100 bg-ink-50/50 px-5 py-3.5"><h2 class="text-sm font-bold text-ink-900">Bag Details</h2></div>
@@ -102,163 +456,6 @@
         <li class="px-5 py-6 text-center text-sm text-ink-500">No ledger entries.</li>
         {% endfor %}
       </ul>
-    </div>
-  </div>
-
-  {# Right column: Safety Screening, Inventory Actions, Test History #}
-  <div class="space-y-5 xl:col-span-2">
-    <div class="overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-sm">
-      <div class="border-b border-ink-100 bg-ink-50/50 px-5 py-3.5">
-        <h2 class="text-sm font-bold text-ink-900">Safety Screening &amp; Tests</h2>
-        <p class="mt-0.5 text-xs text-ink-500">Required tests must be non-reactive/acceptable and verified by a second person before release.</p>
-      </div>
-      <div class="overflow-x-auto">
-        <table class="min-w-full text-sm">
-          <thead>
-            <tr class="border-b border-ink-200 bg-ink-50/40">
-              <th scope="col" class="px-5 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-ink-500">Test</th>
-              <th scope="col" class="px-4 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-ink-500">Required</th>
-              <th scope="col" class="px-4 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-ink-500">Latest Result</th>
-              <th scope="col" class="px-4 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-ink-500">Performed</th>
-              <th scope="col" class="px-5 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-ink-500">Verification</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-ink-100">
-            {% for tt, res in latest_results.items %}
-            <tr class="align-middle">
-              <td class="px-5 py-3 font-medium text-ink-800">{{ tt.name }}<span class="block text-[11px] text-ink-400">{{ tt.get_category_display }}</span></td>
-              <td class="px-4 py-3">{% if tt.is_required %}<span class="rounded bg-brand-50 px-1.5 py-0.5 text-[11px] font-bold text-brand-700">REQUIRED</span>{% else %}<span class="text-xs text-ink-400">Optional</span>{% endif %}</td>
-              <td class="px-4 py-3">
-                {% if res %}{% include "components/status_badge.html" with status=res.result_status %}
-                  {% if res.result %}<span class="mt-0.5 block text-[11px] text-ink-400">{{ res.result }}</span>{% endif %}
-                {% else %}<span class="text-xs text-ink-400">Not done</span>{% endif %}
-              </td>
-              <td class="px-4 py-3 text-xs tabular-nums text-ink-500">{% if res %}{{ res.performed_by.get_username|default:"?" }} &middot; {{ res.performed_at|date:"m-d H:i" }}{% else %}&mdash;{% endif %}</td>
-              <td class="px-5 py-3 text-xs">
-                {% if res %}
-                  {% if res.verified_by %}<span class="font-medium text-emerald-600">&#10003; {{ res.verified_by.get_username }} &middot; {{ res.verified_at|date:"m-d H:i" }}</span>
-                  {% else %}
-                  <form method="post" action="{% url 'inventory:test_verify' bag.pk res.pk %}" class="inline">
-                    {% csrf_token %}
-                    <button type="submit" class="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800 transition hover:bg-amber-100">Verify (2nd person)</button>
-                  </form>
-                  {% endif %}
-                {% else %}&mdash;{% endif %}
-              </td>
-            </tr>
-            {% empty %}
-            <tr><td colspan="5" class="px-5 py-6 text-sm text-ink-500">No test types configured. Define them under Settings &rarr; Blood Bank.</td></tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-      {% if bag.status == "QUARANTINED" or bag.status == "TESTING" %}
-      <div class="border-t border-ink-100 bg-ink-50/50 px-5 py-4">
-        <h3 class="mb-2.5 text-sm font-bold text-ink-800">Record Test Result</h3>
-        <form method="post" action="{% url 'inventory:bag_test' bag.pk %}"
-              class="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 xl:grid-cols-5">
-          {% csrf_token %}
-          {% include "components/form_errors.html" with form=test_form %}
-          <div>{% include "components/field.html" with field=test_form.test_type %}</div>
-          <div>{% include "components/field.html" with field=test_form.result %}</div>
-          <div>{% include "components/field.html" with field=test_form.result_status %}</div>
-          <div>{% include "components/field.html" with field=test_form.notes %}</div>
-          <div><button type="submit" class="w-full rounded-xl bg-ink-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-ink-700">Save Result</button></div>
-        </form>
-      </div>
-      {% endif %}
-    </div>
-
-    <div class="overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-sm">
-      <div class="border-b border-ink-100 bg-ink-50/50 px-5 py-3.5"><h2 class="text-sm font-bold text-ink-900">Inventory Actions</h2></div>
-      <div class="space-y-5 p-5">
-        {% if can_release %}
-        <div class="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4" x-data="{ confirmOpen: false }">
-          <h3 class="text-sm font-bold text-emerald-900">Authorized Release to AVAILABLE</h3>
-          <p class="mt-1 mb-3 text-xs text-emerald-800">
-            Safety-critical. All required tests are re-checked and must be verified before release.
-            {% if bag.status == "TESTING" %}Current screening gate: required tests {{ bag.screening_status|lower }}.{% endif %}
-          </p>
-          <form method="post" action="{% url 'inventory:bag_release' bag.pk %}" @submit.prevent="confirmOpen = true" class="flex flex-col gap-2 sm:flex-row sm:items-center">
-            {% csrf_token %}
-            <input type="hidden" name="confirm" value="RELEASE">
-            <input type="text" name="reason" maxlength="255" placeholder="Release note (optional)"
-                   class="w-full flex-1 rounded-xl border border-emerald-300 bg-white px-3 py-2 text-sm focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 focus:outline-none">
-            <button type="submit" class="shrink-0 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700">Release Bag&hellip;</button>
-            {% include "components/confirmation.html" with confirm_title="Release blood bag to inventory?" confirm_text=bag.bag_code|add:" will move to AVAILABLE and become reservable/issuable. Required test results are re-validated at release time." confirm_button="Confirm Release" %}
-          </form>
-        </div>
-        {% else %}
-          {% if bag.status == "QUARANTINED" or bag.status == "TESTING" %}
-          <div class="rounded-xl border border-amber-200 bg-amber-50/60 p-4">
-            <p class="text-xs leading-relaxed text-amber-900">Release is not available yet: all required tests must be recorded as non-reactive/acceptable and verified by a second person first. Release moves the unit via TESTING &rarr; AVAILABLE through the guarded release action.</p>
-          </div>
-          {% endif %}
-        {% endif %}
-
-        {% with choices=transition_form.new_status.field.choices %}
-        {% if choices|length > 1 %}
-        <div x-data="{ status: '' }">
-          <h3 class="mb-2.5 text-sm font-bold text-ink-800">Other Transitions</h3>
-          <form method="post" action="{% url 'inventory:bag_transition' bag.pk %}"
-                class="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {% csrf_token %}
-            <div>
-              <label for="trans-status" class="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-ink-500">New Status</label>
-              <select id="trans-status" name="new_status" x-model="status" class="w-full rounded-xl border border-ink-300 px-3 py-2 text-sm transition focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 focus:outline-none">
-                {% for value, label in choices %}
-                  {% if value %}<option value="{{ value }}">{{ label }}</option>{% endif %}
-                {% endfor %}
-              </select>
-            </div>
-            <div class="xl:col-span-2">
-              <label for="trans-reason" class="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-ink-500">Reason <span class="font-normal lowercase text-ink-400">(required for discarded / rejected)</span></label>
-              <input id="trans-reason" type="text" name="reason" maxlength="255" x-bind:required="status === 'DISCARDED' || status === 'REJECTED'"
-                     class="w-full rounded-xl border border-ink-300 px-3 py-2 text-sm transition focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 focus:outline-none">
-            </div>
-            <input type="hidden" name="confirm" x-bind:value="status === 'DISCARDED' || status === 'REJECTED' ? 'YES' : ''">
-            <div>
-              <button type="submit" x-bind:class="status === 'DISCARDED' || status === 'REJECTED' ? 'bg-brand-600 hover:bg-brand-700' : 'bg-ink-900 hover:bg-ink-700'"
-                      class="w-full rounded-xl px-4 py-2 text-sm font-semibold text-white shadow-sm transition">Apply Transition</button>
-            </div>
-          </form>
-          <p class="mt-2 text-[11px] text-ink-400">Allowed from {{ bag.status|display_status }}: {% for value, label in choices %}{% if value %}{{ value|display_status }}{% if not forloop.last %}, {% endif %}{% endif %}{% endfor %}.</p>
-        </div>
-        {% else %}
-        <p class="text-sm text-ink-500">No further transitions are allowed from status <strong>{{ bag.status|display_status }}</strong> (terminal state).</p>
-        {% endif %}
-        {% endwith %}
-      </div>
-    </div>
-
-    <div class="overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-sm">
-      <div class="border-b border-ink-100 bg-ink-50/50 px-5 py-3.5"><h2 class="text-sm font-bold text-ink-900">Test Result History</h2></div>
-      <div class="overflow-x-auto">
-        <table class="min-w-full text-sm">
-          <thead>
-            <tr class="border-b border-ink-200 bg-ink-50/40">
-              <th scope="col" class="px-5 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-ink-500">Test</th>
-              <th scope="col" class="px-4 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-ink-500">Result</th>
-              <th scope="col" class="px-4 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-ink-500">Status</th>
-              <th scope="col" class="px-4 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-ink-500">Performed by</th>
-              <th scope="col" class="px-5 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-ink-500">Verified by</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-ink-100">
-            {% for r in test_results %}
-            <tr>
-              <td class="px-5 py-2.5 font-medium text-ink-700">{{ r.test_type.name }}</td>
-              <td class="px-4 py-2.5 text-ink-600">{{ r.result|default:"—" }}</td>
-              <td class="px-4 py-2.5">{% include "components/status_badge.html" with status=r.result_status %}</td>
-              <td class="px-4 py-2.5 text-xs tabular-nums text-ink-500">{{ r.performed_by.get_username|default:"—" }} &middot; {{ r.performed_at|date:"Y-m-d H:i" }}</td>
-              <td class="px-5 py-2.5 text-xs tabular-nums {% if r.verified_by %}text-emerald-600{% else %}text-ink-400{% endif %}">{{ r.verified_by.get_username|default:"not verified" }}{% if r.verified_at %} &middot; {{ r.verified_at|date:"Y-m-d H:i" }}{% endif %}</td>
-            </tr>
-            {% empty %}
-            <tr><td colspan="5" class="px-5 py-6 text-center text-sm text-ink-500">No results recorded.</td></tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
     </div>
   </div>
 </div>

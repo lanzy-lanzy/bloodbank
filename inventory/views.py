@@ -202,14 +202,16 @@ class BagDetailView(StaffRequiredMixin, View):
                                             "released_by"),
             pk=pk,
         )
-        latest_results = {}
-        for tt in TestType.objects.filter(is_active=True):
-            latest = bag.test_results.filter(test_type=tt).order_by("-performed_at", "-id").first()
-            latest_results[tt] = latest
+        checklist = InventoryService.release_checklist(bag)
         can_release = bag.can_transition_to("AVAILABLE")
         return render(request, "inventory/bag_detail.html", {
             "bag": bag,
-            "latest_results": latest_results,
+            "checklist": checklist,
+            "latest_results": checklist["latest_results"],
+            "result_status_choices": [
+                choice for choice in TestResult.ResultStatus.choices
+                if choice[0] != TestResult.ResultStatus.PENDING
+            ],
             "test_results": bag.test_results.select_related("test_type", "performed_by", "verified_by")[:20],
             "test_form": TestResultForm(),
             "transition_form": TransitionForm(bag=bag),
@@ -224,30 +226,22 @@ class BagTestResultView(StaffRequiredMixin, View):
 
     def post(self, request, pk):
         bag = get_object_or_404(BloodBag, pk=pk)
-        if bag.status not in ("QUARANTINED", "TESTING"):
-            messages.error(request, f"Tests can only be recorded while quarantined/testing (bag is {bag.status}).")
-            return modal_success(request, fallback_redirect=reverse("inventory:bag_detail", args=[pk]))
         form = TestResultForm(request.POST)
         if form.is_valid():
-            result = form.save(commit=False)
-            result.bag = bag
-            result.performed_by = request.user
-            result.save()
-            if bag.status == "QUARANTINED":
-                try:
-                    InventoryService.transition(bag.pk, "TESTING", actor=request.user, request=request,
-                                                reason="First test result recorded")
-                except InventoryError as exc:
-                    messages.warning(request, str(exc))
-            bag.screening_status = (
-                BloodBag.ScreeningStatus.IN_PROGRESS
-                if result.result_status == TestResult.ResultStatus.PENDING
-                else bag.screening_status
-            )
-            bag.save(update_fields=["screening_status"])
-            audit.log(request, action="TEST_RESULT_RECORDED", module="inventory", obj=result,
-                      description=f"{bag.bag_code}: {result.test_type.name} → {result.result_status}")
-            messages.success(request, "Test result recorded.")
+            try:
+                InventoryService.record_test_result(
+                    bag,
+                    test_type=form.cleaned_data["test_type"],
+                    result_status=form.cleaned_data["result_status"],
+                    result=form.cleaned_data["result"],
+                    notes=form.cleaned_data["notes"],
+                    performed_at=form.cleaned_data["performed_at"],
+                    actor=request.user,
+                    request=request,
+                )
+                messages.success(request, "Test result recorded.")
+            except InventoryError as exc:
+                messages.error(request, str(exc))
         else:
             for errors in form.errors.values():
                 for error in errors:
@@ -255,21 +249,74 @@ class BagTestResultView(StaffRequiredMixin, View):
         return modal_success(request, fallback_redirect=reverse("inventory:bag_detail", args=[pk]))
 
 
+class BagBatchScreeningView(StaffRequiredMixin, View):
+    """Record multiple safety screening test results in one submission."""
+
+    def post(self, request, pk):
+        bag = get_object_or_404(BloodBag, pk=pk)
+        fallback = reverse("inventory:bag_detail", args=[pk])
+        if bag.status not in (BloodBag.Status.QUARANTINED, BloodBag.Status.TESTING):
+            messages.error(request, f"Tests can only be recorded while quarantined/testing (bag is {bag.status}).")
+            return modal_success(request, fallback_redirect=fallback)
+
+        verify_now = request.POST.get("verify_now") == "1"
+        valid_statuses = {choice[0] for choice in TestResult.ResultStatus.choices}
+        saved = 0
+        try:
+            for tt in TestType.objects.filter(is_active=True):
+                status = (request.POST.get(f"status_{tt.pk}") or "").strip()
+                if not status or status not in valid_statuses:
+                    continue
+                result_val = (request.POST.get(f"result_{tt.pk}") or "").strip()
+                InventoryService.record_test_result(
+                    bag,
+                    test_type=tt,
+                    result_status=status,
+                    result=result_val,
+                    actor=request.user,
+                    request=request,
+                    verify=verify_now,
+                )
+                saved += 1
+        except InventoryError as exc:
+            messages.error(request, str(exc))
+            return modal_success(request, fallback_redirect=fallback)
+
+        if saved == 0:
+            messages.info(request, "Select at least one test result to save.")
+        elif verify_now:
+            messages.success(request, f"Saved and verified {saved} screening result(s).")
+        else:
+            messages.success(request, f"Saved {saved} screening result(s).")
+        return modal_success(request, fallback_redirect=fallback)
+
+
 class TestVerifyView(StaffRequiredMixin, View):
-    """Verification is a deliberate second-person step recorded on the result."""
+    """Verification is a deliberate step recorded on the result."""
 
     def post(self, request, pk, result_pk):
         bag = get_object_or_404(BloodBag, pk=pk)
         result = get_object_or_404(TestResult, pk=result_pk, bag=bag)
-        if result.verified_by:
-            messages.info(request, "This result is already verified.")
+        try:
+            if InventoryService.verify_test_result(bag, result, actor=request.user, request=request):
+                messages.success(request, f"{result.test_type.name} verified.")
+            else:
+                messages.info(request, "This result is already verified.")
+        except InventoryError as exc:
+            messages.error(request, str(exc))
+        return modal_success(request, fallback_redirect=reverse("inventory:bag_detail", args=[pk]))
+
+
+class TestVerifyAllView(StaffRequiredMixin, View):
+    """Verify all passed (non-reactive) required test results in one click."""
+
+    def post(self, request, pk):
+        bag = get_object_or_404(BloodBag, pk=pk)
+        verified_count = InventoryService.verify_all_passed_tests(bag, actor=request.user, request=request)
+        if verified_count:
+            messages.success(request, f"Verified {verified_count} passed test result(s).")
         else:
-            result.verified_by = request.user
-            result.verified_at = timezone.now()
-            result.save(update_fields=["verified_by", "verified_at"])
-            audit.log(request, action="TEST_RESULT_VERIFIED", module="inventory", obj=result,
-                      description=f"{bag.bag_code}: {result.test_type.name} verified by {request.user.username}")
-            messages.success(request, "Test result verified.")
+            messages.info(request, "No unverified non-reactive results to verify.")
         return modal_success(request, fallback_redirect=reverse("inventory:bag_detail", args=[pk]))
 
 

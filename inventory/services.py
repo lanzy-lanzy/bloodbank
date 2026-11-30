@@ -278,6 +278,192 @@ class InventoryService:
         return bag
 
     @staticmethod
+    def _default_non_reactive_value(bag, test_type):
+        """Return a readable non-reactive result label when staff record via batch quick-entry."""
+        if test_type.category in (TestType.CATEGORY_CHOICES[0][0], TestType.CATEGORY_CHOICES[1][0]):
+            return bag.blood_type.code if bag.blood_type_id else "Non-reactive"
+        return "Non-reactive"
+
+    @staticmethod
+    def release_checklist(bag):
+        """Build the structured screening & release readiness state for ``bag``.
+
+        Reads active TestTypes and latest TestResults without inventing any
+        clinical pass rule: only verified NON_REACTIVE results satisfy release.
+        """
+        active_types = list(TestType.objects.filter(is_active=True))
+        latest_by_type = {}
+        for tr in bag.test_results.select_related("test_type", "performed_by", "verified_by").order_by("-performed_at", "-id"):
+            latest_by_type.setdefault(tr.test_type_id, tr)
+
+        items = []
+        required_total = 0
+        passed_count = 0
+        verified_count = 0
+        missing = []
+        unverified = []
+        unacceptable = []
+
+        for tt in active_types:
+            latest = latest_by_type.get(tt.pk)
+            if latest is None or latest.result_status == TestResult.ResultStatus.PENDING:
+                state = "missing"
+            elif latest.result_status != TestResult.ResultStatus.NON_REACTIVE:
+                state = "unacceptable"
+            elif latest.verified_by_id is None:
+                state = "unverified"
+            else:
+                state = "verified"
+
+            if tt.is_required:
+                required_total += 1
+                if state == "verified":
+                    passed_count += 1
+                    verified_count += 1
+                elif state == "unverified":
+                    passed_count += 1
+                    unverified.append(tt.name)
+                elif state == "unacceptable":
+                    unacceptable.append(f"{tt.name} ({latest.get_result_status_display()})")
+                else:
+                    missing.append(tt.name)
+
+            items.append({
+                "test_type": tt,
+                "latest": latest,
+                "state": state,
+                "default_result": InventoryService._default_non_reactive_value(bag, tt),
+            })
+
+        unverified_results = [
+            item["latest"] for item in items
+            if item["latest"] is not None
+            and item["latest"].result_status == TestResult.ResultStatus.NON_REACTIVE
+            and item["latest"].verified_by_id is None
+        ]
+
+        ready_to_release = (
+            bag.can_transition_to("AVAILABLE")
+            and not bag.is_expired_by_date
+            and required_total > 0
+            and verified_count == required_total
+            and not unacceptable
+        )
+
+        # 3-step visual lifecycle summary for the bag detail header
+        if bag.status == BloodBag.Status.QUARANTINED:
+            step_states = ("current", "upcoming", "upcoming")
+        elif bag.status == BloodBag.Status.TESTING:
+            step_states = ("done", "current", "upcoming")
+        elif bag.status in (BloodBag.Status.AVAILABLE, BloodBag.Status.RESERVED, BloodBag.Status.ISSUED, BloodBag.Status.TRANSFUSED):
+            step_states = ("done", "done", "done" if bag.status != BloodBag.Status.AVAILABLE else "current")
+        else:
+            step_states = ("done", "done" if verified_count == required_total and required_total > 0 else "upcoming", "upcoming")
+
+        workflow_steps = [
+            {"label": "Quarantined", "state": step_states[0], "sub": "Collected unit"},
+            {
+                "label": "Safety Screening",
+                "state": step_states[1],
+                "sub": (
+                    f"{verified_count}/{required_total} verified"
+                    if required_total else "No required tests configured"
+                ),
+            },
+            {
+                "label": "Released (Available)",
+                "state": step_states[2],
+                "sub": "Ready for requests" if bag.status == BloodBag.Status.AVAILABLE else bag.get_status_display(),
+            },
+        ]
+
+        return {
+            "items": items,
+            "latest_results": {item["test_type"]: item["latest"] for item in items},
+            "required_total": required_total,
+            "passed_count": passed_count,
+            "verified_count": verified_count,
+            "missing": missing,
+            "unverified": unverified,
+            "unverified_results": unverified_results,
+            "unacceptable": unacceptable,
+            "ready_to_release": ready_to_release,
+            "workflow_steps": workflow_steps,
+        }
+
+    @staticmethod
+    def record_test_result(bag, *, test_type, result_status, result="", notes="",
+                           performed_at=None, actor=None, request=None, verify=False):
+        """Record a laboratory test result for ``bag`` (moving QUARANTINED -> TESTING)."""
+        from audit import services as audit
+
+        if bag.status not in (BloodBag.Status.QUARANTINED, BloodBag.Status.TESTING):
+            raise InventoryError(
+                f"Tests can only be recorded while quarantined/testing (bag is {bag.status})."
+            )
+
+        with transaction.atomic():
+            locked_bag = BloodBag.objects.select_for_update().get(pk=bag.pk)
+            clean_result = (result or "").strip()
+            if result_status == TestResult.ResultStatus.NON_REACTIVE and not clean_result:
+                clean_result = InventoryService._default_non_reactive_value(locked_bag, test_type)
+
+            tr = TestResult.objects.create(
+                bag=locked_bag,
+                test_type=test_type,
+                result=clean_result,
+                result_status=result_status,
+                performed_by=actor,
+                performed_at=performed_at or timezone.now(),
+                notes=(notes or "").strip(),
+            )
+            if locked_bag.status == BloodBag.Status.QUARANTINED:
+                InventoryService.transition(
+                    locked_bag.pk, "TESTING", actor=actor, request=request,
+                    reason="Safety screening started",
+                )
+            locked_bag.refresh_from_db()
+            locked_bag.screening_status = BloodBag.ScreeningStatus.IN_PROGRESS
+            locked_bag.save(update_fields=["screening_status"])
+
+            audit.log(
+                request, user=actor, action="TEST_RESULT_RECORDED", module="inventory", obj=tr,
+                description=f"{locked_bag.bag_code}: {test_type.name} → {tr.result_status}",
+            )
+            if verify and tr.result_status == TestResult.ResultStatus.NON_REACTIVE:
+                InventoryService.verify_test_result(locked_bag, tr, actor=actor, request=request)
+            return tr
+
+    @staticmethod
+    def verify_test_result(bag, result, *, actor=None, request=None):
+        """Mark a single TestResult verified by staff (with audit entry)."""
+        from audit import services as audit
+
+        if result.bag_id != bag.pk:
+            raise InventoryError("Test result does not belong to this blood bag.")
+        if result.verified_by_id is not None:
+            return False
+        result.verified_by = actor
+        result.verified_at = timezone.now()
+        result.save(update_fields=["verified_by", "verified_at"])
+        audit.log(
+            request, user=actor, action="TEST_RESULT_VERIFIED", module="inventory", obj=result,
+            description=f"{bag.bag_code}: {result.test_type.name} verified by {getattr(actor, 'username', 'staff')}",
+        )
+        return True
+
+    @staticmethod
+    def verify_all_passed_tests(bag, *, actor=None, request=None):
+        """Verify every latest NON_REACTIVE test result on ``bag`` that awaits verification."""
+        checklist = InventoryService.release_checklist(bag)
+        count = 0
+        with transaction.atomic():
+            for tr in checklist["unverified_results"]:
+                if InventoryService.verify_test_result(bag, tr, actor=actor, request=request):
+                    count += 1
+        return count
+
+    @staticmethod
     def _guard_release(bag):
         """Release to AVAILABLE requires: every ACTIVE+REQUIRED test type has a
         latest result that is NON_REACTIVE (acceptable) AND verified by staff.

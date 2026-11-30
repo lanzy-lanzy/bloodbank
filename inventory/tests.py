@@ -575,3 +575,67 @@ class BloodOnlyComponentFilterTests(TestCase):
         self.assertNotIn("Platelets", reg_body)
         self.assertNotIn("Fresh Frozen Plasma", reg_body)
         self.assertNotIn("Cryoprecipitate", reg_body)
+
+
+class StreamlinedReleaseWorkflowTests(TestCase):
+    def setUp(self):
+        from django.urls import reverse
+
+        self.reverse = reverse
+        self.staff = make_user("rel-staff", role="STAFF")
+        self.bt = make_blood_type("O", "POS")
+        self.comp = make_component("wb", "Whole Blood", shelf_life=35)
+        self.donor = make_donor(blood_type=self.bt)
+        self.abo = make_test_type("ABO Grouping", category="GROUPING", is_required=True)
+        self.rh = make_test_type("Rh Typing", category="RH", is_required=True)
+        self.inf = make_test_type("Infectious Disease Screening", category="INFECTIOUS", is_required=True)
+        self.bag = make_bag(self.donor, blood_type=self.bt, component=self.comp, status="QUARANTINED")
+        self.client.force_login(self.staff)
+
+    def test_batch_screening_verify_all_and_release(self):
+        # 1. Batch-record all required tests in one POST
+        resp = self.client.post(
+            self.reverse("inventory:bag_screening", kwargs={"pk": self.bag.pk}),
+            {
+                f"status_{self.abo.pk}": "NON_REACTIVE",
+                f"status_{self.rh.pk}": "NON_REACTIVE",
+                f"status_{self.inf.pk}": "NON_REACTIVE",
+            },
+            follow=True,
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.bag.refresh_from_db()
+        self.assertEqual(self.bag.status, "TESTING")
+        checklist = InventoryService.release_checklist(self.bag)
+        self.assertEqual(checklist["passed_count"], 3)
+        self.assertEqual(checklist["verified_count"], 0)
+        self.assertFalse(checklist["ready_to_release"])
+
+        # 2. Verify all passed tests in one click
+        self.client.post(self.reverse("inventory:tests_verify_all", kwargs={"pk": self.bag.pk}))
+        checklist = InventoryService.release_checklist(self.bag)
+        self.assertEqual(checklist["verified_count"], 3)
+        self.assertTrue(checklist["ready_to_release"])
+
+        # 3. Release bag to AVAILABLE
+        self.client.post(
+            self.reverse("inventory:bag_release", kwargs={"pk": self.bag.pk}),
+            {"confirm": "RELEASE", "reason": "Streamlined release"},
+        )
+        self.bag.refresh_from_db()
+        self.assertEqual(self.bag.status, "AVAILABLE")
+        self.assertEqual(self.bag.released_by, self.staff)
+
+    def test_verify_all_skips_reactive_results(self):
+        TestResult.objects.create(
+            bag=self.bag, test_type=self.abo, result="O+",
+            result_status=TestResult.ResultStatus.NON_REACTIVE, performed_by=self.staff,
+        )
+        reactive = TestResult.objects.create(
+            bag=self.bag, test_type=self.inf, result="Positive",
+            result_status=TestResult.ResultStatus.REACTIVE, performed_by=self.staff,
+        )
+        self.client.post(self.reverse("inventory:tests_verify_all", kwargs={"pk": self.bag.pk}))
+        reactive.refresh_from_db()
+        self.assertIsNone(reactive.verified_by)
+        self.assertFalse(InventoryService.release_checklist(self.bag)["ready_to_release"])

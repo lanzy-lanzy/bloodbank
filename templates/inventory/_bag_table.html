@@ -40,14 +40,15 @@ Shows a responsive card list on mobile (md:hidden) and a clean table on desktop 
           {% else %}
             <span class="text-ink-400">External</span>
           {% endif %}
-          {% if bag.donation %}<span class="text-ink-400">&middot; {{ bag.donation.donation_code }}</span>{% endif %}
-        </div>
-        <div>
           {% for alloc in bag.open_allocations %}
-            <a class="font-semibold text-brand-600 hover:text-brand-700" href="{% url 'requests:detail' alloc.request.pk %}"
+            &middot; <a class="font-semibold text-brand-600 hover:text-brand-700" href="{% url 'requests:detail' alloc.request.pk %}"
                hx-get="{% url 'requests:detail' alloc.request.pk %}" hx-target="#modal-root" hx-swap="innerHTML">{{ alloc.request.request_code }}</a>
           {% endfor %}
         </div>
+        <a href="{% url 'inventory:bag_detail' bag.pk %}"
+           class="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition {% if bag.status == 'QUARANTINED' or bag.status == 'TESTING' %}bg-brand-50 text-brand-700 ring-1 ring-inset ring-brand-200 hover:bg-brand-100{% else %}text-ink-600 hover:bg-ink-100{% endif %}">
+          {% if bag.status == 'QUARANTINED' or bag.status == 'TESTING' %}Screen &amp; Release &rarr;{% else %}Details &rarr;{% endif %}
+        </a>
       </div>
     </div>
     {% empty %}
@@ -67,7 +68,8 @@ Shows a responsive card list on mobile (md:hidden) and a clean table on desktop 
           <th scope="col" class="px-4 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-ink-500">Donor / Allocated to</th>
           <th scope="col" class="px-4 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-ink-500">Deferred</th>
           <th scope="col" class="px-4 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-ink-500">Storage</th>
-          <th scope="col" class="px-5 py-2.5 text-right text-[11px] font-bold uppercase tracking-wider text-ink-500">Status</th>
+          <th scope="col" class="px-4 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-ink-500">Status</th>
+          <th scope="col" class="px-5 py-2.5 text-right text-[11px] font-bold uppercase tracking-wider text-ink-500">Action</th>
         </tr>
       </thead>
       <tbody class="divide-y divide-ink-100">
@@ -111,10 +113,23 @@ Shows a responsive card list on mobile (md:hidden) and a clean table on desktop 
             {{ bag.location|default:"&mdash;"|safe }}
             {% if bag.storage_position %}<span class="mt-0.5 block text-[11px] text-ink-400">{{ bag.storage_position }}</span>{% endif %}
           </td>
-          <td class="px-5 py-3 text-right">{% include "components/status_badge.html" with status=bag.status %}</td>
+          <td class="px-4 py-3">{% include "components/status_badge.html" with status=bag.status %}</td>
+          <td class="px-5 py-3 text-right whitespace-nowrap">
+            {% if bag.status == 'QUARANTINED' or bag.status == 'TESTING' %}
+              <a href="{% url 'inventory:bag_detail' bag.pk %}"
+                 class="inline-flex items-center gap-1 rounded-lg bg-brand-600 px-2.5 py-1 text-xs font-semibold text-white shadow-sm transition hover:bg-brand-700">
+                Screen &amp; Release &rarr;
+              </a>
+            {% else %}
+              <a href="{% url 'inventory:bag_detail' bag.pk %}"
+                 class="inline-flex items-center gap-1 rounded-lg border border-ink-200 px-2.5 py-1 text-xs font-medium text-ink-700 transition hover:bg-ink-50">
+                View &rarr;
+              </a>
+            {% endif %}
+          </td>
         </tr>
         {% empty %}
-        <tr><td colspan="6" class="px-5 py-10">
+        <tr><td colspan="7" class="px-5 py-10">
           {% include "components/empty_state.html" with empty_title="No blood bags found" empty_text="Adjust the filters, or register a bag from a collection or an external source." %}
         </td></tr>
         {% endfor %}
