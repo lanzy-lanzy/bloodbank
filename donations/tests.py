@@ -136,3 +136,14 @@ class DonationViewGuardTests(TestCase):
                          {"status": "DEFERRED", "reason": "low hb"})
         d.refresh_from_db()
         self.assertEqual(d.status, "DEFERRED")
+
+    def test_collection_form_populates_blood_component_choices(self):
+        from donations.forms import CollectionForm
+        wb = make_component("wb", "Whole Blood", shelf_life=35)
+        prbc = make_component("prbc", "Packed Red Blood Cells", shelf_life=42)
+        make_component("plt", "Platelets", shelf_life=5)
+
+        form = CollectionForm()
+        codes = set(form.fields["component"].queryset.values_list("code", flat=True))
+        self.assertEqual(codes, {wb.code, prbc.code})
+        self.assertTrue(bool(form.fields["collected_at"].initial))

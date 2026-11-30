@@ -23,10 +23,6 @@ class CollectionForm(StyledFormMixin, forms.Form):
     """
 
     component = forms.ModelChoiceField(queryset=BloodComponent.objects.none())
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields["component"].queryset = BloodComponent.blood_only_active()
     volume_ml = forms.IntegerField(min_value=1, max_value=1000, initial=450)
     collected_at = forms.DateTimeField(
         required=True,
@@ -38,6 +34,7 @@ class CollectionForm(StyledFormMixin, forms.Form):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["component"].queryset = BloodComponent.blood_only_active()
         from django.utils import timezone
         if not self.is_bound:
             self.fields["collected_at"].initial = timezone.localtime().strftime("%Y-%m-%dT%H:%M")
