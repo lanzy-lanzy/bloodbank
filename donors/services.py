@@ -325,7 +325,7 @@ class InterviewSheetService:
             first_name=data["first_name"],
             middle_name=data.get("middle_name") or "",
             last_name=data["last_name"],
-            email=data["email"],
+            email=data.get("email", ""),
             phone=data["phone"],
             sex=data.get("sex") or RegistrationRequest.Sex.UNDISCLOSED,
             date_of_birth=data.get("date_of_birth"),
