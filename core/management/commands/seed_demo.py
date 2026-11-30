@@ -68,6 +68,7 @@ class Command(BaseCommand):
         if self.samples:
             self._seed_sample_records()
             self._seed_zds_municipality_trends()
+            self._seed_donor_points()
 
         self.stdout.write("")
         self.stdout.write(self.style.SUCCESS("Seed complete."))
@@ -874,4 +875,38 @@ class Command(BaseCommand):
             f"Zamboanga del Sur trend dataset: +{created_donors} donors, "
             f"+{created_donations} donations, +{created_appts} appointments "
             f"across {len(zds_data)} municipalities."
+        )
+
+    def _seed_donor_points(self):
+        """Idempotently backfill reward points for existing donated bags & completed donations."""
+        from donations.models import Donation
+        from donors.models import Donor
+        from inventory.models import BloodBag
+        from rewards.services import RewardService
+
+        admin = self.users["admin"]
+        bag_awarded = 0
+        for bag in BloodBag.objects.select_related("donor", "component", "donation").filter(
+            donor__isnull=False
+        ).order_by("collected_at", "id"):
+            if RewardService.award_for_bag(bag, actor=admin):
+                bag_awarded += 1
+
+        don_awarded = 0
+        for d in Donation.objects.select_related("donor").filter(
+            status__in=[Donation.Status.COLLECTED, Donation.Status.RELEASED]
+        ).order_by("donation_date", "id"):
+            if RewardService.award_for_event(
+                d.donor, "DONATION_COMPLETED",
+                reference=f"donation:{d.donation_code}", actor=admin,
+            ):
+                don_awarded += 1
+
+        milestones = 0
+        for donor in Donor.objects.all():
+            milestones += len(RewardService.check_milestones(donor, actor=admin))
+
+        self.stdout.write(
+            f"Donor reward points synced: +{bag_awarded} bag awards, "
+            f"+{don_awarded} donation awards, +{milestones} milestone bonuses."
         )
