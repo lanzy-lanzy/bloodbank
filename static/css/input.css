@@ -898,10 +898,19 @@ body:has(.bb-dialog[open]) { overflow: hidden; }
 /* ==========================================================================
    App Shell — Formal Institutional Sidebar, Topbar, Cards, Tables & Buttons
    The content area stays light (clinical readability + printable documents).
-   The sidebar is a dignified midnight navy with a crisp crimson institutional
-   accent bar; cards, tables, and buttons across all templates inherit a
-   unified, formal executive finish from here.
+   The sidebar gradient is driven by ONE variable below; every shade, accent
+   and highlight is derived from it. Cards, tables, and buttons across all
+   templates inherit a unified, formal executive finish from here.
    ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   SIDEBAR THEME — edit ONLY this line to recolour the whole sidebar.
+   Any solid colour works: the darker gradient stops, accent bar, icons and
+   badge/logo ink are all derived from it.
+   -------------------------------------------------------------------------- */
+:root {
+  --bb-sidebar-base: #1d6fc8;
+}
 
 /* ---------- Sidebar ---------- */
 .bb-sidebar {
@@ -910,39 +919,61 @@ body:has(.bb-dialog[open]) { overflow: hidden; }
      push the whole page down). `fixed` is a containing block for the
      top accent strip below. */
   isolation: isolate;
-  background: linear-gradient(180deg, #2f4858 0%, #263b49 55%, #1c2c37 100%);
-  border-right: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 4px 0 24px -12px rgba(20, 33, 41, 0.5);
+  background:
+    radial-gradient(120% 68% at 0% 0%, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0) 60%),
+    radial-gradient(110% 70% at 100% 100%, rgba(0, 0, 0, 0.30) 0%, rgba(0, 0, 0, 0) 72%),
+    linear-gradient(
+      180deg,
+      var(--bb-sidebar-base) 0%,
+      color-mix(in srgb, var(--bb-sidebar-base) 78%, #000000) 48%,
+      color-mix(in srgb, var(--bb-sidebar-base) 52%, #000000) 100%
+    );
+  border-right: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 4px 0 28px -12px rgba(2, 12, 27, 0.5);
+  color: #ffffff;
 }
-/* Top Dusk Rose-to-Plum gradient accent rule. */
+/* Top glossy accent rule (neutral, so it works with any base colour). */
 .bb-sidebar::after {
   content: "";
   position: absolute;
   inset: 0 0 auto 0;
   height: 3px;
   pointer-events: none;
-  background: linear-gradient(90deg, #ff7c84 0%, #d76e99 35%, #a3699f 70%, #6e6293 100%);
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0.32) 45%, rgba(255, 255, 255, 0.72) 100%);
 }
 .bb-sidebar-head {
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.02);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
 }
 .bb-sidebar-brand {
-  background: linear-gradient(135deg, #ff7c84 0%, #d76e99 55%, #a3699f 100%);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  box-shadow: 0 2px 10px -2px rgba(215, 110, 153, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.26);
+  background: linear-gradient(145deg, #ffffff 0%, #f1f7ff 100%);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 3px 12px -3px rgba(2, 12, 27, 0.45), inset 0 1px 0 #ffffff;
 }
+.bb-sidebar-brand svg { color: var(--bb-sidebar-base); }
 .bb-sidebar-foot {
-  border-top: 1px solid rgba(148, 163, 184, 0.12);
-  background: rgba(2, 6, 23, 0.35);
-  color: #8b9bb0;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(0, 0, 0, 0.18);
+  color: rgba(255, 255, 255, 0.82);
 }
-.bb-sidebar-foot b { color: #f1f5f9; font-weight: 600; }
+.bb-sidebar-foot b { color: #ffffff; font-weight: 600; }
 
-/* Custom subtle dark scrollbar for sidebar navigation */
+/* Identity text on the coloured panel */
+.bb-sidebar-org { color: #ffffff; }
+.bb-sidebar-sub { color: #f8fbff; }
+.bb-sidebar-role { color: rgba(255, 255, 255, 0.8); }
+.bb-sidebar-close { color: rgba(255, 255, 255, 0.82); }
+.bb-sidebar-close:hover { background: rgba(255, 255, 255, 0.14); color: #ffffff; }
+.bb-sidebar-avatar {
+  background: #eff6ff;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  color: var(--bb-sidebar-base);
+}
+
+/* Custom subtle scrollbar for sidebar navigation */
 .bb-sidebar nav::-webkit-scrollbar { width: 5px; }
-.bb-sidebar nav::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.22); border-radius: 999px; }
-.bb-sidebar nav::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.36); }
+.bb-sidebar nav::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.24); border-radius: 999px; }
+.bb-sidebar nav::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.4); }
 
 /* ---------- Sidebar navigation ---------- */
 .bb-nav-section {
@@ -950,10 +981,10 @@ body:has(.bb-dialog[open]) { overflow: hidden; }
   font-weight: 600;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: #64748b;
+  color: #ffffff;
   margin-top: 0.85rem;
   padding: 0.75rem 0.75rem 0.25rem;
-  border-top: 1px solid rgba(148, 163, 184, 0.1);
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
 }
 .bb-nav-item {
   position: relative;
@@ -965,25 +996,26 @@ body:has(.bb-dialog[open]) { overflow: hidden; }
   border: 1px solid transparent;
   font-size: 0.8375rem;
   font-weight: 500;
-  color: #cbd5e1;
+  color: #ffffff;
   transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
 }
 .bb-nav-item:hover {
   color: #ffffff;
-  background: rgba(255, 255, 255, 0.055);
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.16);
 }
 .bb-nav-item:focus-visible {
-  outline: 2px solid #dc5b66;
+  outline: 2px solid #ffffff;
   outline-offset: -2px;
 }
 .bb-nav-item.is-active {
   color: #ffffff;
   font-weight: 600;
-  background: linear-gradient(90deg, rgba(163, 105, 159, 0.28) 0%, rgba(163, 105, 159, 0.1) 100%);
-  border-color: rgba(215, 110, 153, 0.38);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.07) 100%);
+  border-color: rgba(255, 255, 255, 0.38);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 6px 16px -8px rgba(2, 12, 27, 0.6);
 }
-/* Crisp left crimson bar for active navigation item */
+/* Crisp left white bar for the active navigation item */
 .bb-nav-item.is-active::before {
   content: "";
   position: absolute;
@@ -992,7 +1024,8 @@ body:has(.bb-dialog[open]) { overflow: hidden; }
   bottom: 0.4rem;
   width: 3px;
   border-radius: 0 3px 3px 0;
-  background: #dc5b66;
+  background: linear-gradient(180deg, #ffffff 0%, rgba(255, 255, 255, 0.68) 100%);
+  box-shadow: 0 0 10px rgba(255, 255, 255, 0.55);
 }
 .bb-nav-icon {
   display: grid;
@@ -1001,20 +1034,20 @@ body:has(.bb-dialog[open]) { overflow: hidden; }
   height: 1.75rem;
   flex: none;
   border-radius: 0.425rem;
-  color: #8b9bb0;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(148, 163, 184, 0.08);
+  color: rgba(255, 255, 255, 0.82);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
 }
 .bb-nav-item:hover .bb-nav-icon {
-  color: #f1f5f9;
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(148, 163, 184, 0.18);
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.24);
 }
 .bb-nav-item.is-active .bb-nav-icon {
-  color: #fda4af;
-  background: rgba(215, 110, 153, 0.28);
-  border-color: rgba(220, 91, 102, 0.36);
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.24);
+  border-color: rgba(255, 255, 255, 0.42);
 }
 .bb-nav-badge {
   margin-left: auto;
@@ -1028,9 +1061,10 @@ body:has(.bb-dialog[open]) { overflow: hidden; }
   font-size: 0.625rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  color: #ffffff;
-  background: #d76e99;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: var(--bb-sidebar-base);
+  background: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  box-shadow: 0 1px 4px rgba(2, 12, 27, 0.25);
 }
 
 /* ---------- Topbar ---------- */
@@ -1381,98 +1415,19 @@ body:has(.bb-dialog[open]) { overflow: hidden; }
 [data-theme="dark"] .bb-auth-brand-sub { color: #8b9bb0; }
 [data-theme="dark"] .bb-auth-copy { color: #64748b; }
 
-/* ---------- Light Sidebar (default: crisp institutional white with crimson accents) ---------- */
-[data-theme="light"] .bb-sidebar,
-:root:not([data-theme="dark"]) .bb-sidebar {
-  background: #ffffff;
-  border-right: 1px solid #d5dee9;
-  box-shadow: 2px 0 16px -10px rgba(15, 23, 42, 0.08);
-  color: #182334;
-}
-[data-theme="light"] .bb-sidebar-head,
-:root:not([data-theme="dark"]) .bb-sidebar-head {
-  border-bottom: 1px solid #eaeff5;
-  background: #ffffff;
-}
-[data-theme="light"] .bb-sidebar-org,
-:root:not([data-theme="dark"]) .bb-sidebar-org { color: #060b14; }
-[data-theme="light"] .bb-sidebar-sub,
-:root:not([data-theme="dark"]) .bb-sidebar-sub { color: #3a4a61; }
-[data-theme="light"] .bb-sidebar-close,
-:root:not([data-theme="dark"]) .bb-sidebar-close { color: #3a4a61; }
-[data-theme="light"] .bb-sidebar-close:hover,
-:root:not([data-theme="dark"]) .bb-sidebar-close:hover { background: #f1f5f9; color: #060b14; }
-[data-theme="light"] .bb-sidebar-foot,
-:root:not([data-theme="dark"]) .bb-sidebar-foot {
-  border-top: 1px solid #eaeff5;
-  background: #f8fafc;
-  color: #3a4a61;
-}
-[data-theme="light"] .bb-sidebar-foot b,
-:root:not([data-theme="dark"]) .bb-sidebar-foot b { color: #060b14; }
-[data-theme="light"] .bb-sidebar-avatar,
-:root:not([data-theme="dark"]) .bb-sidebar-avatar {
-  background: #0f172a;
-  border: 1px solid #0f172a;
-  color: #ffffff;
-}
-[data-theme="light"] .bb-sidebar-role,
-:root:not([data-theme="dark"]) .bb-sidebar-role { color: #3a4a61; }
-[data-theme="light"] .bb-nav-section,
-:root:not([data-theme="dark"]) .bb-nav-section {
-  color: #46556b;
-  border-top: 1px solid #eaeff5;
-}
-[data-theme="light"] .bb-nav-item,
-:root:not([data-theme="dark"]) .bb-nav-item {
-  color: #182334;
-}
-[data-theme="light"] .bb-nav-item:hover,
-:root:not([data-theme="dark"]) .bb-nav-item:hover {
-  color: #060b14;
-  background: #f1f5f9;
-}
-[data-theme="light"] .bb-nav-item.is-active,
-:root:not([data-theme="dark"]) .bb-nav-item.is-active {
-  color: #a3699f;
-  background: #fef2f2;
-  border-color: #fac5c9;
-  box-shadow: none;
-}
-[data-theme="light"] .bb-nav-item.is-active::before,
-:root:not([data-theme="dark"]) .bb-nav-item.is-active::before {
-  background: #a3699f;
-}
-[data-theme="light"] .bb-nav-icon,
-:root:not([data-theme="dark"]) .bb-nav-icon {
-  color: #5f7087;
-  background: #f5f7fa;
-  border-color: #eaeff5;
-}
-[data-theme="light"] .bb-nav-item:hover .bb-nav-icon,
-:root:not([data-theme="dark"]) .bb-nav-item:hover .bb-nav-icon {
-  color: #0f172a;
-  background: #eaeff5;
-  border-color: #d8e0ea;
-}
-[data-theme="light"] .bb-nav-item.is-active .bb-nav-icon,
-:root:not([data-theme="dark"]) .bb-nav-item.is-active .bb-nav-icon {
-  color: #a3699f;
-  background: #fde2e4;
-  border-color: #fac5c9;
-}
+/* ---------- Sidebar (both themes share the single --bb-sidebar-base) ---------- */
 
-/* Dark sidebar text & avatar helpers */
+/* Dark sidebar text helpers */
 [data-theme="dark"] .bb-sidebar-org { color: #ffffff; }
-[data-theme="dark"] .bb-sidebar-sub { color: #8b9bb0; }
-[data-theme="dark"] .bb-sidebar-close { color: #8b9bb0; }
-[data-theme="dark"] .bb-sidebar-close:hover { background: rgba(255, 255, 255, 0.1); color: #ffffff; }
+[data-theme="dark"] .bb-sidebar-sub { color: #f8fbff; }
+[data-theme="dark"] .bb-sidebar-close { color: rgba(255, 255, 255, 0.82); }
+[data-theme="dark"] .bb-sidebar-close:hover { background: rgba(255, 255, 255, 0.14); color: #ffffff; }
 [data-theme="dark"] .bb-sidebar-avatar {
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  color: #ffffff;
+  background: #eff6ff;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  color: var(--bb-sidebar-base);
 }
-[data-theme="dark"] .bb-sidebar-role { color: #8b9bb0; }
+[data-theme="dark"] .bb-sidebar-role { color: rgba(255, 255, 255, 0.8); }
 
 /* ---------- Light Auth Card & Form (default when not dark) ---------- */
 :root:not([data-theme="dark"]) .bb-glass-card {
@@ -1899,65 +1854,27 @@ body:has(.bb-dialog[open]) { overflow: hidden; }
   color: #edf2f7;
 }
 
-/* Frosted iOS Liquid Glass Sidebar (Light Mode) */
+/* Liquid Glass Sidebar (Light Mode) — colour comes from --bb-sidebar-base */
 :root:not([data-theme="dark"]) .bb-sidebar {
-  background: linear-gradient(165deg, rgba(255, 255, 255, 0.78) 0%, rgba(246, 248, 255, 0.64) 100%);
-  -webkit-backdrop-filter: blur(26px) saturate(195%);
-  backdrop-filter: blur(26px) saturate(195%);
-  border-right: 1px solid rgba(255, 255, 255, 0.78);
   box-shadow:
-    inset -1px 0 0 rgba(47, 72, 88, 0.08),
-    8px 0 32px -14px rgba(47, 72, 88, 0.16);
-}
-:root:not([data-theme="dark"]) .bb-sidebar-head,
-:root:not([data-theme="dark"]) .bb-sidebar-foot {
-  background: rgba(255, 255, 255, 0.36);
-  border-color: rgba(51, 80, 128, 0.12);
-}
-.bb-sidebar::after {
-  background: linear-gradient(90deg, #fd0a19 0%, #e80065 25%, #b13190 50%, #6b4c98 75%, #335080 100%);
-}
-.bb-sidebar-brand {
-  background: linear-gradient(135deg, #fd0a19 0%, #e80065 50%, #b13190 100%);
-  border: 1px solid rgba(255, 255, 255, 0.38);
-  box-shadow: 0 6px 16px -4px rgba(232, 0, 101, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset -1px 0 0 rgba(255, 255, 255, 0.06),
+    10px 0 34px -16px rgba(2, 12, 27, 0.5);
 }
 :root:not([data-theme="dark"]) .bb-nav-item {
   border-radius: 0.75rem;
 }
-:root:not([data-theme="dark"]) .bb-nav-item:hover {
-  background: rgba(255, 255, 255, 0.72);
-  border-color: rgba(255, 255, 255, 0.85);
-  box-shadow: 0 2px 10px -4px rgba(47, 72, 88, 0.14);
-}
-:root:not([data-theme="dark"]) .bb-nav-item.is-active {
-  color: #6b4c98;
-  background: linear-gradient(135deg, rgba(253, 10, 25, 0.11) 0%, rgba(232, 0, 101, 0.13) 50%, rgba(177, 49, 144, 0.13) 100%);
-  border-color: rgba(232, 0, 101, 0.28);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 4px 14px -6px rgba(232, 0, 101, 0.28);
-}
-:root:not([data-theme="dark"]) .bb-nav-item.is-active::before {
-  background: linear-gradient(180deg, #fd0a19, #e80065, #b13190);
-}
-:root:not([data-theme="dark"]) .bb-nav-item.is-active .bb-nav-icon {
-  color: #e80065;
-  background: rgba(255, 255, 255, 0.85);
-  border-color: rgba(232, 0, 101, 0.26);
-}
 
-/* Frosted iOS Liquid Glass Sidebar (Dark Mode) */
+/* Liquid Glass Sidebar (Dark Mode) — same colour source, deeper shadow */
 [data-theme="dark"] .bb-sidebar {
-  background: linear-gradient(170deg, rgba(47, 72, 88, 0.72) 0%, rgba(26, 42, 58, 0.80) 55%, rgba(15, 25, 36, 0.86) 100%);
-  -webkit-backdrop-filter: blur(28px) saturate(195%);
-  backdrop-filter: blur(28px) saturate(195%);
   border-right: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.08), 8px 0 36px -12px rgba(4, 9, 16, 0.65);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.06), 8px 0 36px -12px rgba(0, 0, 0, 0.7);
 }
 [data-theme="dark"] .bb-nav-item.is-active {
-  background: linear-gradient(135deg, rgba(253, 10, 25, 0.22) 0%, rgba(232, 0, 101, 0.24) 55%, rgba(177, 49, 144, 0.24) 100%);
-  border-color: rgba(255, 128, 171, 0.34);
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.07) 100%);
+  border-color: rgba(255, 255, 255, 0.38);
   color: #ffffff;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 6px 18px -6px rgba(232, 0, 101, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 6px 18px -8px rgba(0, 0, 0, 0.6);
 }
 
 /* Frosted iOS Liquid Glass Topbar & Dropdowns */
@@ -2148,7 +2065,7 @@ body:has(.bb-dialog[open]) { overflow: hidden; }
 :root:not([data-theme="dark"]) .bb-glass-form :is(.text-white\/40, .text-white\/50, .text-white\/60, .text-white\/70, .text-white\/80) {
   color: #2a3e54;
 }
-:root:not([data-theme="dark"]) :is(main, .modal-body, .bb-dialog, .bb-topbar, .bb-sidebar) :is(.bg-brand-600, .bg-brand-700, .bg-ink-900, .bg-ink-800, .bg-emerald-600, .bg-sky-600, .bg-red-600, .bg-amber-600, .bg-blue-600, .bb-nav-badge) {
+:root:not([data-theme="dark"]) :is(main, .modal-body, .bb-dialog, .bb-topbar, .bb-sidebar) :is(.bg-brand-600, .bg-brand-700, .bg-ink-900, .bg-ink-800, .bg-emerald-600, .bg-sky-600, .bg-red-600, .bg-amber-600, .bg-blue-600) {
   color: #ffffff;
 }
 :root:not([data-theme="dark"]) :is(main, .modal-body, .bb-dialog, .bb-topbar, .bb-sidebar) :is(.bg-brand-600, .bg-brand-700, .bg-ink-900, .bg-ink-800, .bg-emerald-600, .bg-sky-600, .bg-red-600, .bg-amber-600, .bg-blue-600) * {
@@ -2157,34 +2074,34 @@ body:has(.bb-dialog[open]) { overflow: hidden; }
 
 /* Dark Mode: high-luminance text, frosted dark cards/pills, and crisp sidebar */
 [data-theme="dark"] .bb-sidebar {
-  color: #f1f5f9;
+  color: #ffffff;
 }
 [data-theme="dark"] .bb-nav-section {
-  color: #cbd5e1;
-  border-top-color: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  border-top-color: rgba(255, 255, 255, 0.16);
 }
 [data-theme="dark"] .bb-nav-item {
-  color: #f1f5f9;
+  color: #ffffff;
 }
 [data-theme="dark"] .bb-nav-item:hover {
   color: #ffffff;
-  background: rgba(255, 255, 255, 0.10);
+  background: rgba(255, 255, 255, 0.12);
 }
 [data-theme="dark"] .bb-nav-icon {
-  color: #cbd5e1;
+  color: rgba(255, 255, 255, 0.82);
   background: rgba(255, 255, 255, 0.08);
   border-color: rgba(255, 255, 255, 0.14);
 }
 [data-theme="dark"] .bb-nav-item.is-active .bb-nav-icon {
-  color: #ff80ab;
-  background: rgba(232, 0, 101, 0.28);
-  border-color: rgba(255, 128, 171, 0.42);
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.24);
+  border-color: rgba(255, 255, 255, 0.42);
 }
 [data-theme="dark"] .bb-sidebar-sub,
 [data-theme="dark"] .bb-sidebar-role,
 [data-theme="dark"] .bb-sidebar-foot,
 [data-theme="dark"] .bb-sidebar-close {
-  color: #cbd5e1;
+  color: rgba(255, 255, 255, 0.82);
 }
 [data-theme="dark"] .bb-sidebar-org,
 [data-theme="dark"] .bb-sidebar-foot b {
