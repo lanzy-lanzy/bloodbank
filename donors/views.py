@@ -51,11 +51,13 @@ class DonorListView(StaffRequiredMixin, ListView):
         ctx.update({
             "q": self.request.GET.get("q", ""),
             "status_filter": self.request.GET.get("status", ""),
+            "sex_filter": (self.request.GET.get("sex") or "").strip().upper(),
             "blood_type_filter": self.request.GET.get("blood_type", ""),
             "municipality_filter": self.request.GET.get("municipality", ""),
             "eligibility_filter": self.request.GET.get("eligibility", ""),
             "blood_types": BloodType.objects.filter(is_active=True),
             "statuses": Donor.Status.choices,
+            "sex_choices": Donor.Sex.choices,
             "eligibilities": {d.pk: DonorEligibilityService.evaluate(d) for d in ctx["donors"]},
             "municipalities": Donor.objects.exclude(municipality="").values_list(
                 "municipality", flat=True).distinct().order_by("municipality")[:100],

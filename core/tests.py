@@ -141,6 +141,24 @@ class AppShellTests(TestCase):
         sex = self.client.get(reverse("core:chart_data", kwargs={"chart": "donors_by_sex"}))
         self.assertEqual(sex.status_code, 200)
         sex_json = sex.json()
+        self.assertEqual(sex_json["sex_keys"][:2], ["MALE", "FEMALE"])
+        self.assertEqual(sex_json["donors"][:2], [1, 1])
+        self.assertEqual(sex_json["donations"][:2], [1, 1])
+
+        # Dashboard stat cards link to respective Male / Female filtered donor lists
+        dash = self.client.get(reverse("core:dashboard")).content.decode()
+        self.assertIn("/donors/?sex=MALE", dash)
+        self.assertIn("/donors/?sex=FEMALE", dash)
+
+        male_list = self.client.get(reverse("donors:list"), {"sex": "MALE"}).content.decode()
+        self.assertIn("JUAN CRUZ", male_list.upper())
+        self.assertNotIn("MARIA SANTOS", male_list.upper())
+
+        female_list = self.client.get(reverse("donors:list"), {"sex": "FEMALE"}).content.decode()
+        self.assertIn("MARIA SANTOS", female_list.upper())
+        self.assertNotIn("JUAN CRUZ", female_list.upper())
+        self.assertEqual(sex.status_code, 200)
+        sex_json = sex.json()
         self.assertEqual(sex_json["labels"][:2], ["Male", "Female"])
         self.assertEqual(sex_json["donors"][:2], [1, 1])
         self.assertEqual(sex_json["donations"][:2], [1, 1])

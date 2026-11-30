@@ -18,12 +18,18 @@
         hx-get="{% url 'donors:list' %}" hx-target="#results" hx-push-url="true"
         hx-trigger="change, keyup changed delay:300ms from:input[name=q]"
         class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-    <input type="search" name="q" value="{{ q }}" placeholder="Search code, name, contact, email…"
+    <input type="search" name="q" value="{{ q }}" placeholder="Search code, name, contact…"
            class="rounded-xl border border-ink-300 px-3 py-2 text-sm focus:border-brand-500 focus:ring-brand-500 lg:col-span-2">
     <select name="status" class="rounded-xl border border-ink-300 px-3 py-2 text-sm focus:border-brand-500 focus:ring-brand-500">
       <option value="">Any status</option>
       {% for value, label in statuses %}
         <option value="{{ value }}" {% if status_filter == value %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <select name="sex" class="rounded-xl border border-ink-300 px-3 py-2 text-sm focus:border-brand-500 focus:ring-brand-500">
+      <option value="">Any sex</option>
+      {% for value, label in sex_choices %}
+        <option value="{{ value }}" {% if sex_filter == value %}selected{% endif %}>{{ label }}</option>
       {% endfor %}
     </select>
     <select name="blood_type" class="rounded-xl border border-ink-300 px-3 py-2 text-sm focus:border-brand-500 focus:ring-brand-500">

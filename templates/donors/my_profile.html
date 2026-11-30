@@ -53,7 +53,6 @@
     <h2 class="text-xs font-bold uppercase tracking-wide text-ink-400 mb-2">Contact details</h2>
     <dl class="text-sm space-y-1.5">
       <div><dt class="inline text-ink-400">Phone:</dt> <dd class="inline text-ink-700">{{ donor.contact_number }}</dd></div>
-      <div><dt class="inline text-ink-400">Email:</dt> <dd class="inline text-ink-700">{{ donor.email|default:"—" }}</dd></div>
       <div><dt class="inline text-ink-400">Address:</dt> <dd class="inline text-ink-700">{{ donor.address|default:"—" }}, {{ donor.municipality }}</dd></div>
       <div><dt class="inline text-ink-400">Emergency:</dt> <dd class="inline text-ink-700">{{ donor.emergency_contact_name|default:"—" }}{% if donor.emergency_contact_phone %} ({{ donor.emergency_contact_phone }}){% endif %}</dd></div>
     </dl>

@@ -48,7 +48,6 @@
     <div><dt class="text-xs font-semibold uppercase tracking-wide text-ink-500">Blood type</dt><dd class="text-ink-800">{% if donor.blood_type %}{{ donor.blood_type.code }}{% else %}<span class="text-ink-400">Not recorded</span>{% endif %}</dd></div>
     <div><dt class="text-xs font-semibold uppercase tracking-wide text-ink-500">Civil status</dt><dd class="text-ink-800">{{ sheet.get_civil_status_display|default:"—" }}</dd></div>
     <div><dt class="text-xs font-semibold uppercase tracking-wide text-ink-500">Contact number</dt><dd class="text-ink-800">{{ donor.contact_number|default:"—" }}</dd></div>
-    <div><dt class="text-xs font-semibold uppercase tracking-wide text-ink-500">Email</dt><dd class="text-ink-800">{{ donor.email|default:"—" }}</dd></div>
     <div class="sm:col-span-2"><dt class="text-xs font-semibold uppercase tracking-wide text-ink-500">Address</dt><dd class="text-ink-800">{{ donor.registered_address|default:"—" }}</dd></div>
   </dl>
 </div>

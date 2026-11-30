@@ -47,7 +47,6 @@
         <div><dt class="text-xs font-semibold uppercase tracking-wide text-ink-500">Date of birth</dt><dd class="text-ink-800">{{ donor.date_of_birth|date:"M j, Y" }} <span class="text-ink-400">({{ donor.age }} y/o)</span></dd></div>
         <div><dt class="text-xs font-semibold uppercase tracking-wide text-ink-500">Sex</dt><dd class="text-ink-800">{{ donor.get_sex_display }}</dd></div>
         <div><dt class="text-xs font-semibold uppercase tracking-wide text-ink-500">Contact number</dt><dd class="text-ink-800">{{ donor.contact_number|default:"—" }}</dd></div>
-        <div><dt class="text-xs font-semibold uppercase tracking-wide text-ink-500">Email</dt><dd class="text-ink-800">{{ donor.email|default:"—" }}</dd></div>
         <div><dt class="text-xs font-semibold uppercase tracking-wide text-ink-500">Address</dt><dd class="text-ink-800">{{ donor.address|default:"—" }}</dd></div>
         <div><dt class="text-xs font-semibold uppercase tracking-wide text-ink-500">Municipality / Province</dt><dd class="text-ink-800">{{ donor.municipality|default:"—" }}{% if donor.province %}, {{ donor.province }}{% endif %}</dd></div>
         <div><dt class="text-xs font-semibold uppercase tracking-wide text-ink-500">Emergency contact</dt><dd class="text-ink-800">{% if donor.emergency_contact_name %}{{ donor.emergency_contact_name }} · {{ donor.emergency_contact_phone|default:"" }}{% else %}—{% endif %}</dd></div>

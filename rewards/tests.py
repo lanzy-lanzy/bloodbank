@@ -42,6 +42,21 @@ class LedgerTests(TestCase):
         self.donor.refresh_from_db()
         self.assertEqual(self.donor.points_balance, 200)
 
+    def test_award_for_bag_credits_per_bag_and_is_idempotent(self):
+        from core.testing import make_bag
+
+        bag1 = make_bag(donor=self.donor)
+        bag2 = make_bag(donor=self.donor)
+        # Unconfigured rule -> no points invented.
+        self.assertIsNone(RewardService.award_for_bag(bag1))
+
+        RewardRule.objects.create(code="DONATION_COMPLETED", event="DONATION_COMPLETED", points=100)
+        RewardService.award_for_bag(bag1)
+        RewardService.award_for_bag(bag1)  # duplicate call ignored
+        RewardService.award_for_bag(bag2)  # second bag credited
+        self.donor.refresh_from_db()
+        self.assertEqual(self.donor.points_balance, 200)
+
 
 class TierTests(TestCase):
     def setUp(self):

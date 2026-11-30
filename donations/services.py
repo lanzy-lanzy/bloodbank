@@ -82,10 +82,15 @@ class DonationService:
             if new_status == Donation.Status.RELEASED:
                 from rewards.services import RewardService
 
-                RewardService.award_for_event(
-                    donation.donor, "DONATION_COMPLETED",
-                    reference=f"donation:{donation.donation_code}", actor=actor, request=request,
-                )
+                bags = list(donation.blood_bags.select_related("donor", "component", "donation"))
+                if bags:
+                    for bag in bags:
+                        RewardService.award_for_bag(bag, actor=actor, request=request)
+                else:
+                    RewardService.award_for_event(
+                        donation.donor, "DONATION_COMPLETED",
+                        reference=f"donation:{donation.donation_code}", actor=actor, request=request,
+                    )
         return donation
 
     @staticmethod

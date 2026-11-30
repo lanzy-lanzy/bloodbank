@@ -62,6 +62,49 @@ class RewardService:
         )
 
     @staticmethod
+    def award_for_bag(bag, *, actor=None, request=None):
+        """Auto-award configured reward points to the donor for a donated blood bag.
+
+        Idempotent per bag (`reference="bag:<bag_code>"`). Point values come
+        strictly from active `RewardRule` rows; if unconfigured, no points are
+        invented.
+        """
+        if not bag or not bag.donor_id:
+            return None
+        donor = bag.donor
+        reference = f"bag:{bag.bag_code}"
+        if PointTransaction.objects.filter(donor=donor, reference=reference).exists():
+            return None
+        rule = (
+            RewardRule.objects.filter(code="DONATION_COMPLETED", is_active=True).first()
+            or RewardRule.objects.filter(
+                event=RewardRule.Event.DONATION_COMPLETED, is_active=True
+            ).first()
+        )
+        if rule is None or rule.points == 0:
+            return None
+        comp_name = bag.component.name if bag.component_id else "Blood"
+        txn = RewardService.post(
+            donor,
+            rule.points,
+            PointTransaction.TxnType.EARN,
+            rule=rule,
+            reference=reference,
+            description=f"Donated blood bag {bag.bag_code} ({comp_name})",
+            actor=actor,
+        )
+        if bag.donation_id and getattr(bag.donation, "donation_type", "") == "EMERGENCY":
+            RewardService.award_for_event(
+                donor,
+                "EMERGENCY_DONATION",
+                reference=f"bag:{bag.bag_code}:emergency",
+                actor=actor,
+                request=request,
+            )
+        RewardService.check_milestones(donor, actor=actor)
+        return txn
+
+    @staticmethod
     def check_milestones(donor, *, actor=None):
         """Award MILESTONE bonus rules based on completed-donation count."""
         awarded = []

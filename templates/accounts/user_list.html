@@ -12,7 +12,7 @@
 </div>
 
 <form method="get" class="bg-white rounded-2xl border border-ink-200 shadow-sm p-4 mb-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-  <input type="search" name="q" value="{{ q }}" placeholder="Search username, name, email…" class="rounded-xl border-ink-300 border px-3 py-2 text-sm lg:col-span-2">
+  <input type="search" name="q" value="{{ q }}" placeholder="Search username, name…" class="rounded-xl border-ink-300 border px-3 py-2 text-sm lg:col-span-2">
   <select name="role" class="rounded-xl border-ink-300 border px-3 py-2 text-sm">
     <option value="">All roles</option>
     {% for value, label in roles %}<option value="{{ value }}" {% if role_filter == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
@@ -50,7 +50,6 @@
           </td>
           <td class="px-4 py-3"><span class="inline-flex rounded-md bg-ink-100 px-2 py-0.5 text-xs font-semibold text-ink-700">{{ u.get_role_display }}</span></td>
           <td class="px-4 py-3 text-ink-600">
-            <div>{{ u.email|default:"—" }}</div>
             <div class="text-xs text-ink-400">{{ u.phone|default:"" }}</div>
           </td>
           <td class="px-4 py-3">

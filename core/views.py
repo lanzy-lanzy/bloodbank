@@ -83,9 +83,11 @@ def _admin_dashboard(request):
 
     bags = BloodBag.objects.select_related("blood_type", "component")
     requests_qs = BloodRequest.objects.select_related("organization")
+    male_q = Q(sex__iexact="MALE") | Q(sex__iexact="M")
+    female_q = Q(sex__iexact="FEMALE") | Q(sex__iexact="F")
     total_donors = Donor.objects.count()
-    male_donors = Donor.objects.filter(sex="MALE").count()
-    female_donors = Donor.objects.filter(sex="FEMALE").count()
+    male_donors = Donor.objects.filter(male_q).count()
+    female_donors = Donor.objects.filter(female_q).count()
     male_pct = round(male_donors * 100 / total_donors, 1) if total_donors else 0.0
     female_pct = round(female_donors * 100 / total_donors, 1) if total_donors else 0.0
 
@@ -99,6 +101,12 @@ def _admin_dashboard(request):
     municipality_count = len(muni_rows)
     top_municipality = muni_rows[0]["donor__municipality"] if muni_rows else "—"
     top_municipality_donations = muni_rows[0]["total"] if muni_rows else 0
+    from urllib.parse import urlencode
+    from django.urls import reverse
+    top_municipality_url = (
+        f"{reverse('donors:list')}?{urlencode({'municipality': top_municipality})}"
+        if muni_rows else reverse("donors:list")
+    )
     total_completed_donations = completed_donations.count()
     avg_donations_per_muni = (
         round(total_completed_donations / municipality_count, 1) if municipality_count else 0.0
@@ -113,6 +121,7 @@ def _admin_dashboard(request):
         "female_pct": female_pct,
         "municipality_count": municipality_count,
         "top_municipality": top_municipality,
+        "top_municipality_url": top_municipality_url,
         "top_municipality_donations": top_municipality_donations,
         "total_completed_donations": total_completed_donations,
         "avg_donations_per_muni": avg_donations_per_muni,
@@ -314,8 +323,8 @@ def chart_data(request, chart):
             .values("donor__municipality")
             .annotate(
                 total=Count("id"),
-                male=Count("id", filter=Q(donor__sex="MALE")),
-                female=Count("id", filter=Q(donor__sex="FEMALE")),
+                male=Count("id", filter=Q(donor__sex__iexact="MALE") | Q(donor__sex__iexact="M")),
+                female=Count("id", filter=Q(donor__sex__iexact="FEMALE") | Q(donor__sex__iexact="F")),
             )
             .order_by("-total", "donor__municipality")[:12]
         )
@@ -327,22 +336,29 @@ def chart_data(request, chart):
             "female": [r["female"] for r in rows],
         })
     if chart == "donors_by_sex":
-        male_donors = Donor.objects.filter(sex="MALE").count()
-        female_donors = Donor.objects.filter(sex="FEMALE").count()
-        other_donors = Donor.objects.exclude(sex__in=["MALE", "FEMALE"]).count()
+        male_q = Q(sex__iexact="MALE") | Q(sex__iexact="M")
+        female_q = Q(sex__iexact="FEMALE") | Q(sex__iexact="F")
+        male_donors = Donor.objects.filter(male_q).count()
+        female_donors = Donor.objects.filter(female_q).count()
+        other_donors = Donor.objects.exclude(male_q | female_q).count()
         completed = Donation.objects.filter(status__in=["COLLECTED", "RELEASED"])
-        male_donations = completed.filter(donor__sex="MALE").count()
-        female_donations = completed.filter(donor__sex="FEMALE").count()
-        other_donations = completed.exclude(donor__sex__in=["MALE", "FEMALE"]).count()
+        male_d_q = Q(donor__sex__iexact="MALE") | Q(donor__sex__iexact="M")
+        female_d_q = Q(donor__sex__iexact="FEMALE") | Q(donor__sex__iexact="F")
+        male_donations = completed.filter(male_d_q).count()
+        female_donations = completed.filter(female_d_q).count()
+        other_donations = completed.exclude(male_d_q | female_d_q).count()
         labels = ["Male", "Female"]
+        sex_keys = ["MALE", "FEMALE"]
         donors_data = [male_donors, female_donors]
         donations_data = [male_donations, female_donations]
         if other_donors or other_donations:
             labels.append("Other / Unspecified")
+            sex_keys.append("OTHER")
             donors_data.append(other_donors)
             donations_data.append(other_donations)
         return JsonResponse({
             "labels": labels,
+            "sex_keys": sex_keys,
             "donors": donors_data,
             "donations": donations_data,
         })

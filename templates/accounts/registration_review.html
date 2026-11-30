@@ -44,7 +44,6 @@
       <dl class="px-5 py-2 text-sm divide-y divide-ink-100">
         <div class="flex justify-between gap-4 py-2.5"><dt class="text-ink-500">Full name</dt><dd class="text-right font-medium text-ink-900">{{ registration.full_name }}</dd></div>
         <div class="flex justify-between gap-4 py-2.5"><dt class="text-ink-500">Username</dt><dd class="text-right font-mono text-xs text-ink-800">@{{ registration.username }}</dd></div>
-        <div class="flex justify-between gap-4 py-2.5"><dt class="text-ink-500">Email</dt><dd class="text-right text-ink-800">{{ registration.email|default:"—" }}</dd></div>
         <div class="flex justify-between gap-4 py-2.5"><dt class="text-ink-500">Mobile</dt><dd class="text-right text-ink-800 tabular-nums">{{ registration.phone }}</dd></div>
         <div class="flex justify-between gap-4 py-2.5"><dt class="text-ink-500">Role requested</dt><dd class="text-right font-medium text-ink-800">{{ registration.get_role_display }}</dd></div>
         {% if registration.role == "DONOR" %}

@@ -257,6 +257,13 @@ def filter_donor_queryset(params):
         value = params.get(key)
         if value:
             qs = qs.filter(**{f"{field}__icontains" if field == "municipality" else field: value})
+    sex = (params.get("sex") or "").strip().upper()
+    if sex == "MALE":
+        qs = qs.filter(Q(sex__iexact="MALE") | Q(sex__iexact="M"))
+    elif sex == "FEMALE":
+        qs = qs.filter(Q(sex__iexact="FEMALE") | Q(sex__iexact="F"))
+    elif sex:
+        qs = qs.filter(sex__iexact=sex)
     last_from, last_to = params.get("last_donation_from"), params.get("last_donation_to")
     if last_from or last_to:
         donations_filter = Q(donations__status__in=["COLLECTED", "RELEASED"])
@@ -284,6 +291,10 @@ def _active_donor_scope(params) -> str:
     if params.get("status"):
         status_map = dict(Donor.Status.choices)
         parts.append(f"Status: {status_map.get(params['status'], params['status'])}")
+    if params.get("sex"):
+        sex_map = dict(Donor.Sex.choices)
+        sex_val = params["sex"].strip().upper()
+        parts.append(f"Sex: {sex_map.get(sex_val, sex_val.title())}")
     if params.get("blood_type"):
         bt = BloodType.objects.filter(pk=params["blood_type"]).first()
         parts.append(f"Blood type: {bt.code if bt else params['blood_type']}")

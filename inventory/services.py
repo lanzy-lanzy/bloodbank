@@ -247,6 +247,8 @@ class InventoryService:
             )
             audit.log(request, user=actor, action="BLOOD_BAG_CREATED", module="inventory", obj=bag,
                       description=f"Bag {bag.bag_code} collected ({bag.blood_type}, {bag.component}, {volume_ml} mL)")
+            from rewards.services import RewardService
+            RewardService.award_for_bag(bag, actor=actor, request=request)
         return bag
 
     @staticmethod
@@ -270,6 +272,9 @@ class InventoryService:
             )
             audit.log(request, user=actor, action="BLOOD_BAG_CREATED", module="inventory", obj=bag,
                       description=f"External bag {bag.bag_code} registered: {reason}")
+            if donor is not None:
+                from rewards.services import RewardService
+                RewardService.award_for_bag(bag, actor=actor, request=request)
         return bag
 
     @staticmethod

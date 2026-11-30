@@ -35,17 +35,17 @@
 
 {# ---- Demographic & Geographic Donor Stats ---- #}
 <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
-  {% with male_sub=male_pct|stringformat:"s%% of registered donors" %}
-  {% include "components/stat_card.html" with stat_label="Male Donors" stat_value=male_donors stat_sub=male_sub stat_color="sky" stat_href=donors_url stat_icon_name="users" %}
+  {% with male_sub=male_pct|stringformat:"s%% of registered donors" male_href=donors_url|add:"?sex=MALE" %}
+  {% include "components/stat_card.html" with stat_label="Male Donors" stat_value=male_donors stat_sub=male_sub stat_color="sky" stat_href=male_href stat_icon_name="users" %}
   {% endwith %}
-  {% with female_sub=female_pct|stringformat:"s%% of registered donors" %}
-  {% include "components/stat_card.html" with stat_label="Female Donors" stat_value=female_donors stat_sub=female_sub stat_color="rose" stat_href=donors_url stat_icon_name="users" %}
+  {% with female_sub=female_pct|stringformat:"s%% of registered donors" female_href=donors_url|add:"?sex=FEMALE" %}
+  {% include "components/stat_card.html" with stat_label="Female Donors" stat_value=female_donors stat_sub=female_sub stat_color="rose" stat_href=female_href stat_icon_name="users" %}
   {% endwith %}
   {% with muni_sub=avg_donations_per_muni|stringformat:"s avg donations / municipality" %}
   {% include "components/stat_card.html" with stat_label="Municipalities Covered" stat_value=municipality_count stat_sub=muni_sub stat_color="violet" stat_href=donors_url stat_icon_name="shield-check" %}
   {% endwith %}
   {% with top_sub=top_municipality_donations|stringformat:"d collected donations" %}
-  {% include "components/stat_card.html" with stat_label="Top Municipality" stat_value=top_municipality stat_sub=top_sub stat_color="emerald" stat_href=donations_url stat_icon_name="award" %}
+  {% include "components/stat_card.html" with stat_label="Top Municipality" stat_value=top_municipality stat_sub=top_sub stat_color="emerald" stat_href=top_municipality_url stat_icon_name="award" %}
   {% endwith %}
 </div>
 
@@ -320,6 +320,7 @@
 <script>
 (function () {
   var bagListUrl = "{% url 'inventory:bag_list' %}";
+  var donorListUrl = "{% url 'donors:list' %}";
   var charts = [
     { id: "municipalityChart", url: "{% url 'core:chart_data' 'donations_by_municipality' %}", type: "grouped_muni" },
     { id: "sexChart", url: "{% url 'core:chart_data' 'donors_by_sex' %}", type: "grouped_sex" },
@@ -342,6 +343,7 @@
     var gridColor = isDark ? "#2a3e4d" : "#eceff5";
 
     if (spec.type === "grouped_muni") {
+      el.style.cursor = "pointer";
       new Chart(el, {
         type: "bar",
         data: {
@@ -355,6 +357,13 @@
         options: {
           responsive: true,
           maintainAspectRatio: false,
+          onClick: function (_evt, elements) {
+            if (!elements || !elements.length) { return; }
+            var muni = data.labels[elements[0].index];
+            if (muni && muni !== "Unspecified") {
+              window.location.href = donorListUrl + "?municipality=" + encodeURIComponent(muni);
+            }
+          },
           plugins: { legend: { display: true, labels: { color: tickColor, boxWidth: 12 } } },
           scales: {
             y: { beginAtZero: true, ticks: { precision: 0, color: tickColor }, grid: { color: gridColor } },
@@ -366,6 +375,7 @@
     }
 
     if (spec.type === "grouped_sex") {
+      el.style.cursor = "pointer";
       new Chart(el, {
         type: "bar",
         data: {
@@ -378,6 +388,13 @@
         options: {
           responsive: true,
           maintainAspectRatio: false,
+          onClick: function (_evt, elements) {
+            if (!elements || !elements.length || !Array.isArray(data.sex_keys)) { return; }
+            var sexKey = data.sex_keys[elements[0].index];
+            if (sexKey) {
+              window.location.href = donorListUrl + "?sex=" + encodeURIComponent(sexKey);
+            }
+          },
           plugins: { legend: { display: true, labels: { color: tickColor, boxWidth: 12 } } },
           scales: {
             y: { beginAtZero: true, ticks: { precision: 0, color: tickColor }, grid: { color: gridColor } },

@@ -38,7 +38,7 @@
         <tr class="hover:bg-ink-50/60">
           <td class="px-4 py-3 font-semibold text-ink-900">{{ org.name }}</td>
           <td class="px-4 py-3 text-ink-600">{{ org.get_org_type_display }}</td>
-          <td class="px-4 py-3 text-ink-600 text-xs">{{ org.contact_number|default:"—" }}<span class="block text-ink-400">{{ org.email }}</span></td>
+          <td class="px-4 py-3 text-ink-600 text-xs">{{ org.contact_number|default:"—" }}</td>
           <td class="px-4 py-3 text-ink-600 text-xs">{{ org.license_number|default:"—" }}</td>
           <td class="px-4 py-3 text-ink-600 tabular-nums">{{ org.members.count }}</td>
           <td class="px-4 py-3">

@@ -238,7 +238,7 @@
           {% csrf_token %}
           <input type="hidden" name="action" value="emergency_notify">
           <button type="submit" class="rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold px-4 py-2 shadow-sm">Send Emergency Notification to {{ donor_pool|length }} Donor(s)…</button>
-          {% include "components/confirmation.html" with confirm_title="Notify emergency donors?" confirm_text="In-app and (if configured) SMS/email alerts will be sent to the listed donors. SMS delivery is a MOCK in development — check the delivery log." confirm_button="Send Notifications" %}
+          {% include "components/confirmation.html" with confirm_title="Notify emergency donors?" confirm_text="In-app and (if configured) SMS alerts will be sent to the listed donors. SMS delivery is a MOCK in development — check the delivery log." confirm_button="Send Notifications" %}
         </form>
         {% endif %}
       </div>
