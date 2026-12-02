@@ -36,8 +36,19 @@ PostgreSQL behind Gunicorn/Uvicorn + a reverse proxy (HTTPS).
 3. **Static files.** WhiteNoise is wired in; run
    `python manage.py collectstatic` at deploy time.
 
-4. **Migrations.** `python manage.py migrate` — additive schema only.
-   This also installs the appointment confirmation and request decision SMS
+4. **Migrations & initial accounts.** Run:
+
+   ```
+   python manage.py migrate --noinput
+   python manage.py seed_deploy_users
+   ```
+
+   (`Procfile` runs both automatically in the `release` phase.)
+   `seed_deploy_users` is idempotent and insert-only: it creates `admin` (ADMIN)
+   and `staff` (STAFF) if they do not exist, using `DEPLOY_SEED_PASSWORD`
+   (or `admin123` by default — rotate after first login). Existing accounts are
+   never overwritten unless `--update-password` is passed.
+   Migrations also install the appointment confirmation and request decision SMS
    templates. These messages go to the donor contact number or the requesting
    user's account phone after the decision commits. Delivery Overview records
    gateway acceptance and failures. A Semaphore acceptance may still be queued.

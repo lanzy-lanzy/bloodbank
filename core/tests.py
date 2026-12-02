@@ -212,3 +212,34 @@ class MobileValidatorTests(TestCase):
         with self.assertRaises(ValidationError):
             validate_ph_mobile("not-a-number")
         validate_ph_mobile("09171234567")  # does not raise
+
+
+class SeedDeployUsersTests(TestCase):
+    def test_creates_admin_and_staff_with_default_password_idempotently(self):
+        from django.core.management import call_command
+        from accounts.models import User
+
+        call_command("seed_deploy_users")
+        admin = User.objects.get(username="admin")
+        staff = User.objects.get(username="staff")
+        self.assertEqual(admin.role, User.Role.ADMIN)
+        self.assertTrue(admin.is_superuser)
+        self.assertTrue(admin.check_password("admin123"))
+        self.assertEqual(staff.role, User.Role.STAFF)
+        self.assertTrue(staff.is_staff)
+        self.assertFalse(staff.is_superuser)
+        self.assertTrue(staff.check_password("admin123"))
+
+        # Re-running does not overwrite an existing user's changed password.
+        admin.set_password("RotatedPass99!")
+        admin.save(update_fields=["password"])
+        call_command("seed_deploy_users")
+        admin.refresh_from_db()
+        self.assertTrue(admin.check_password("RotatedPass99!"))
+
+        # Explicit --update-password updates existing passwords.
+        call_command("seed_deploy_users", "--password", "NewPass456!", "--update-password")
+        admin.refresh_from_db()
+        staff.refresh_from_db()
+        self.assertTrue(admin.check_password("NewPass456!"))
+        self.assertTrue(staff.check_password("NewPass456!"))
