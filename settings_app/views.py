@@ -4,6 +4,7 @@ Every critical settings change is audited. Covers: general organization info,
 eligibility rule values, inventory thresholds, blood types/components/test
 types and the compatibility rule matrix.
 """
+from django import forms
 from django.contrib import messages
 from django.db import IntegrityError
 from django.shortcuts import get_object_or_404, redirect, render, reverse
@@ -94,6 +95,8 @@ class BloodTypeForm(StyledModelForm):
 
 
 class ComponentForm(StyledModelForm):
+    default_shelf_life_days = forms.IntegerField(min_value=1, max_value=2_147_483_647)
+
     class Meta:
         model = BloodComponent
         fields = ["name", "code", "default_shelf_life_days", "description", "is_active"]

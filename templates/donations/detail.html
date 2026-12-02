@@ -176,6 +176,7 @@
     The donor is approved for donation. Recording the collection moves the donation to Collected and creates a
     blood bag in <span class="font-semibold text-amber-600">QUARANTINED</span> state — bags are never auto-available.
   </p>
+  {% if has_collection_components %}
   <form method="post" action="{% url 'donations:collect' donation.pk %}"
         {% if layout %}hx-post="{% url 'donations:collect' donation.pk %}" hx-target="#modal-root" hx-swap="innerHTML" hx-trigger="bb:form-submit"{% endif %}
         x-data="{ confirmOpen: false }" @submit.prevent="confirmOpen = true"
@@ -194,6 +195,17 @@
     </div>
     {% include "components/confirmation.html" with confirm_title="Record Blood Collection" confirm_text="This will mark the donation as COLLECTED and create a quarantined blood bag. Verify the component, volume and collection time." confirm_button="Confirm collection" %}
   </form>
+  {% else %}
+  <p class="text-sm text-amber-700" role="status">
+    <strong>Requires configuration.</strong>
+    An active blood component with an institution-approved shelf life is required to record collection.
+    {% if request.user.role == "ADMIN" %}
+    <a href="{% url 'settings_app:blood_bank' %}" class="underline">Open Blood Bank Configuration</a>
+    {% else %}
+    Ask an administrator to configure a component under Settings → Blood Bank Configuration.
+    {% endif %}
+  </p>
+  {% endif %}
 </div>
 {% endif %}
 

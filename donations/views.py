@@ -136,6 +136,9 @@ class DonationDetailView(StaffRequiredMixin, View):
         return render_any(request, "donations/detail.html", {
             "donation": donation,
             "collection_form": collection_form,
+            "has_collection_components": bool(
+                collection_form and collection_form.fields["component"].queryset.exists()
+            ),
             "bags": bags,
             "has_released_bag": has_released_bag,
             "transitions": raw_transitions,

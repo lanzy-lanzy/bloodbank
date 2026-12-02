@@ -1,4 +1,7 @@
 """Donations: lifecycle machine, collection atomicity, guarded transitions."""
+from unittest.mock import patch
+
+from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -147,3 +150,37 @@ class DonationViewGuardTests(TestCase):
         codes = set(form.fields["component"].queryset.values_list("code", flat=True))
         self.assertEqual(codes, {wb.code, prbc.code})
         self.assertTrue(bool(form.fields["collected_at"].initial))
+
+    def test_collection_requires_configured_component_and_uses_seeded_shelf_life(self):
+        d = make_donation(self.donor, status="APPROVED")
+        detail = reverse("donations:detail", args=[d.pk])
+        collect = reverse("donations:collect", args=[d.pk])
+        unconfigured = make_component("wb", "Whole Blood", shelf_life=0)
+        self.assertContains(self.client.get(detail), "Requires configuration.")
+        self.assertNotContains(self.client.get(detail), 'name="component"')
+
+        collected_at = timezone.localtime().replace(second=0, microsecond=0)
+        payload = {"component": unconfigured.pk, "volume_ml": 450,
+                   "collected_at": collected_at.strftime("%Y-%m-%dT%H:%M")}
+        self.client.post(collect, payload)
+        d.refresh_from_db()
+        self.assertEqual(d.status, "APPROVED")
+        self.assertFalse(d.blood_bags.exists())
+
+        with patch.dict("os.environ", {"DEPLOY_WHOLE_BLOOD_SHELF_LIFE_DAYS": "10",
+                                       "DEPLOY_PACKED_RED_CELLS_SHELF_LIFE_DAYS": "28",
+                                       "DEPLOY_ADMIN_PASSWORD": "",
+                                       "DEPLOY_STAFF_PASSWORD": ""}):
+            call_command("seed_deploy")
+            call_command("seed_deploy")
+
+        unconfigured.refresh_from_db()
+        self.assertEqual(unconfigured.default_shelf_life_days, 0)
+        response = self.client.get(detail)
+        self.assertContains(response, "Packed Red Blood Cells")
+        self.assertNotContains(response, "Requires configuration.")
+        component = response.context["collection_form"].fields["component"].queryset.get()
+        self.client.post(collect, {**payload, "component": component.pk})
+        bag = d.blood_bags.get()
+        self.assertEqual((bag.expires_at - bag.collected_at).days, 28)
+        self.assertEqual(bag.status, "QUARANTINED")

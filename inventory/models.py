@@ -66,7 +66,7 @@ class BloodComponent(models.Model):
     @classmethod
     def blood_only_active(cls):
         """Active components focused on blood only (e.g. Whole Blood, Packed Red Blood Cells)."""
-        qs = cls.objects.filter(is_active=True)
+        qs = cls.objects.filter(is_active=True, default_shelf_life_days__gt=0)
         blood_qs = qs.filter(
             models.Q(code__iexact="wb")
             | models.Q(code__iexact="prbc")
