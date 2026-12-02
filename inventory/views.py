@@ -163,19 +163,23 @@ class BagRegisterView(StaffRequiredMixin, View):
     def post(self, request):
         form = BagRegisterForm(request.POST)
         if form.is_valid():
-            bag = InventoryService.register_external_bag(
-                blood_type=form.cleaned_data["blood_type"],
-                component=form.cleaned_data["component"],
-                volume_ml=form.cleaned_data["volume_ml"],
-                collected_at=form.cleaned_data["collected_at"],
-                donor=form.cleaned_data["donor"],
-                location=form.cleaned_data["location"],
-                storage_position=form.cleaned_data["storage_position"],
-                reason=form.cleaned_data["reason"],
-                actor=request.user, request=request,
-            )
-            messages.success(request, f"Bag {bag.bag_code} registered (QUARANTINED).")
-            return modal_success(request, fallback_redirect=reverse("inventory:bag_detail", args=[bag.pk]))
+            try:
+                bag = InventoryService.register_external_bag(
+                    blood_type=form.cleaned_data["blood_type"],
+                    component=form.cleaned_data["component"],
+                    volume_ml=form.cleaned_data["volume_ml"],
+                    collected_at=form.cleaned_data["collected_at"],
+                    donor=form.cleaned_data["donor"],
+                    location=form.cleaned_data["location"],
+                    storage_position=form.cleaned_data["storage_position"],
+                    reason=form.cleaned_data["reason"],
+                    actor=request.user, request=request,
+                )
+            except InventoryError as exc:
+                form.add_error("component", str(exc))
+            else:
+                messages.success(request, f"Bag {bag.bag_code} registered (QUARANTINED).")
+                return modal_success(request, fallback_redirect=reverse("inventory:bag_detail", args=[bag.pk]))
         return render_any(request, self.template_name, {"form": form},
                           modal_title="Register External Bag")
 

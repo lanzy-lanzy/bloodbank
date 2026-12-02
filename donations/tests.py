@@ -151,36 +151,45 @@ class DonationViewGuardTests(TestCase):
         self.assertEqual(codes, {wb.code, prbc.code})
         self.assertTrue(bool(form.fields["collected_at"].initial))
 
-    def test_collection_requires_configured_component_and_uses_seeded_shelf_life(self):
-        d = make_donation(self.donor, status="APPROVED")
-        detail = reverse("donations:detail", args=[d.pk])
-        collect = reverse("donations:collect", args=[d.pk])
-        unconfigured = make_component("wb", "Whole Blood", shelf_life=0)
-        self.assertContains(self.client.get(detail), "Requires configuration.")
-        self.assertNotContains(self.client.get(detail), 'name="component"')
+    def test_collection_options_are_seeded_without_shelf_life_and_release_waits(self):
+        from inventory.models import BloodComponent, TestResult
+        from inventory.services import InventoryError, InventoryService
 
-        collected_at = timezone.localtime().replace(second=0, microsecond=0)
-        payload = {"component": unconfigured.pk, "volume_ml": 450,
-                   "collected_at": collected_at.strftime("%Y-%m-%dT%H:%M")}
-        self.client.post(collect, payload)
-        d.refresh_from_db()
-        self.assertEqual(d.status, "APPROVED")
-        self.assertFalse(d.blood_bags.exists())
-
-        with patch.dict("os.environ", {"DEPLOY_WHOLE_BLOOD_SHELF_LIFE_DAYS": "10",
-                                       "DEPLOY_PACKED_RED_CELLS_SHELF_LIFE_DAYS": "28",
+        with patch.dict("os.environ", {"DEPLOY_WHOLE_BLOOD_SHELF_LIFE_DAYS": "",
+                                       "DEPLOY_PACKED_RED_CELLS_SHELF_LIFE_DAYS": "",
                                        "DEPLOY_ADMIN_PASSWORD": "",
                                        "DEPLOY_STAFF_PASSWORD": ""}):
             call_command("seed_deploy")
             call_command("seed_deploy")
 
-        unconfigured.refresh_from_db()
-        self.assertEqual(unconfigured.default_shelf_life_days, 0)
+        d = make_donation(self.donor, status="APPROVED")
+        detail = reverse("donations:detail", args=[d.pk])
+        collect = reverse("donations:collect", args=[d.pk])
         response = self.client.get(detail)
+        self.assertContains(response, "Whole Blood")
         self.assertContains(response, "Packed Red Blood Cells")
-        self.assertNotContains(response, "Requires configuration.")
-        component = response.context["collection_form"].fields["component"].queryset.get()
-        self.client.post(collect, {**payload, "component": component.pk})
+        component = BloodComponent.objects.get(code="wb")
+        self.assertEqual(component.default_shelf_life_days, 0)
+
+        collected_at = timezone.localtime().replace(second=0, microsecond=0)
+        self.client.post(collect, {"component": component.pk, "volume_ml": 450,
+                                  "collected_at": collected_at.strftime("%Y-%m-%dT%H:%M")})
         bag = d.blood_bags.get()
-        self.assertEqual((bag.expires_at - bag.collected_at).days, 28)
+        self.assertIsNone(bag.expires_at)
         self.assertEqual(bag.status, "QUARANTINED")
+        d.refresh_from_db()
+        self.assertEqual(d.status, "COLLECTED")
+
+        bag = InventoryService.transition(bag.pk, "TESTING", actor=self.staff)
+        with self.assertRaisesMessage(InventoryError, "Requires configuration"):
+            InventoryService.transition(bag.pk, "AVAILABLE", actor=self.staff)
+        self.assertFalse(InventoryService.release_checklist(bag)["ready_to_release"])
+
+        component.default_shelf_life_days = 28  # Test fixture only.
+        component.save(update_fields=["default_shelf_life_days"])
+        test_type = make_test_type()
+        TestResult.objects.create(bag=bag, test_type=test_type, result_status="NON_REACTIVE",
+                                  verified_by=self.staff)
+        bag = InventoryService.transition(bag.pk, "AVAILABLE", actor=self.staff)
+        bag.refresh_from_db()
+        self.assertEqual((bag.expires_at - bag.collected_at).days, 28)

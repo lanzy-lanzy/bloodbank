@@ -30,24 +30,22 @@ class Command(BaseCommand):
                     log(action="BLOOD_TYPE_CONFIGURED", module="settings", obj=blood_type)
                     created_count += 1
         self.stdout.write(f"Created {created_count} blood type(s).")
-        self._seed_configured_components()
+        self._seed_collection_components()
         self.stdout.write(f"Created {seed_sms_templates()} SMS notification template(s).")
 
         if os.environ.get("DEPLOY_ADMIN_PASSWORD") and os.environ.get("DEPLOY_STAFF_PASSWORD"):
             call_command("seed_deploy_users", stdout=self.stdout)
 
-    def _seed_configured_components(self):
+    def _seed_collection_components(self):
         for code, name, setting in DEPLOY_COMPONENTS:
             configured_days = os.environ.get(setting, "").strip()
-            if not configured_days:
-                continue
             try:
-                shelf_life = int(configured_days)
+                shelf_life = int(configured_days or "0")
             except ValueError:
                 shelf_life = 0
-            if shelf_life <= 0 or shelf_life > 2_147_483_647:
+            if configured_days and not 0 < shelf_life <= 2_147_483_647:
                 self.stderr.write(f"{setting} must be a positive integer in the database's range.")
-                continue
+                shelf_life = 0
             if BloodComponent.objects.filter(name=name).exclude(code=code).exists():
                 self.stderr.write(f"{name} already exists with a different code. Check Blood Bank Configuration.")
                 continue

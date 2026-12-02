@@ -175,6 +175,7 @@
   <p class="text-sm text-ink-500 mb-4">
     The donor is approved for donation. Recording the collection moves the donation to Collected and creates a
     blood bag in <span class="font-semibold text-amber-600">QUARANTINED</span> state — bags are never auto-available.
+    Components without a configured shelf life require configuration before release.
   </p>
   {% if has_collection_components %}
   <form method="post" action="{% url 'donations:collect' donation.pk %}"
@@ -198,7 +199,7 @@
   {% else %}
   <p class="text-sm text-amber-700" role="status">
     <strong>Requires configuration.</strong>
-    An active blood component with an institution-approved shelf life is required to record collection.
+    An active blood component is required to record collection.
     {% if request.user.role == "ADMIN" %}
     <a href="{% url 'settings_app:blood_bank' %}" class="underline">Open Blood Bank Configuration</a>
     {% else %}
@@ -236,7 +237,7 @@
           <td class="px-4 py-3 border-t border-ink-100 text-ink-700">{{ bag.component }}</td>
           <td class="px-4 py-3 border-t border-ink-100 text-ink-700">{{ bag.volume_ml }} mL</td>
           <td class="px-4 py-3 border-t border-ink-100 whitespace-nowrap {% if bag.is_expired_by_date %}text-red-600 font-medium{% elif bag.days_until_expiry <= 7 %}text-amber-600 font-medium{% else %}text-ink-600{% endif %}">
-            {{ bag.expires_at|date:"M j, Y H:i" }}
+            {% if bag.expires_at %}{{ bag.expires_at|date:"M j, Y H:i" }}{% else %}Requires configuration{% endif %}
           </td>
           <td class="px-4 py-3 border-t border-ink-100">{% include "components/status_badge.html" with status=bag.status %}</td>
         </tr>

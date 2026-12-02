@@ -73,7 +73,7 @@
             <div class="min-w-0">
               <span class="font-semibold text-ink-900 text-sm">{{ c.name }}</span>
               <span class="font-mono text-xs text-ink-400 ml-1">{{ c.code }}</span>
-              <span class="block text-[11px] text-ink-500">Shelf life: {{ c.default_shelf_life_days }} days</span>
+              <span class="block text-[11px] text-ink-500">Shelf life: {% if c.default_shelf_life_days %}{{ c.default_shelf_life_days }} days{% else %}Requires configuration{% endif %}</span>
             </div>
             <div class="flex items-center gap-2 shrink-0">
               {% if not c.is_active %}<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-ink-100 text-ink-500">Inactive</span>{% endif %}
@@ -85,7 +85,7 @@
             <input name="name" value="{{ c.name }}" class="rounded-lg border border-ink-300 px-2 py-1" required>
             <input name="code" value="{{ c.code }}" class="rounded-lg border border-ink-300 px-2 py-1 font-mono" required>
             <label class="flex flex-col gap-1 text-ink-500">Shelf life (days) — institutional value
-              <input type="number" name="default_shelf_life_days" value="{{ c.default_shelf_life_days }}" min="1" class="rounded-lg border border-ink-300 px-2 py-1" required></label>
+              <input type="number" name="default_shelf_life_days" value="{{ c.default_shelf_life_days|default:'' }}" min="1" class="rounded-lg border border-ink-300 px-2 py-1" required></label>
             <label class="flex flex-col gap-1 text-ink-500">Description
               <input name="description" value="{{ c.description }}" class="rounded-lg border border-ink-300 px-2 py-1"></label>
             <div class="col-span-2 flex items-center justify-between">

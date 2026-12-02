@@ -160,6 +160,11 @@ and on the transition to `FULFILLED` → `request_fulfilled`). The recipient is
 failure is logged and swallowed: a missing template must never roll back or block
 the clinical decision itself.
 
+Deployment seeds the Whole Blood and Packed Red Blood Cells catalog entries.
+Approved donations can record collection into quarantine with an expiry pending
+configuration. The release service still requires a configured shelf life and
+verified screening, then calculates any missing expiry from the collection time.
+
 ## Request → inventory bridge
 
 A request consumes stock only through `Allocation`. `AllocateForm` (requests/forms.py)

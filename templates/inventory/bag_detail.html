@@ -21,7 +21,9 @@
       <span>&middot;</span>
       <span class="tabular-nums">{{ bag.volume_ml }} mL</span>
       <span>&middot;</span>
-      {% if bag.is_expired_by_date %}
+      {% if not bag.expires_at %}
+        <span>Deferred date pending</span>
+      {% elif bag.is_expired_by_date %}
         <span class="font-semibold text-brand-600">Past deferred date ({{ bag.expires_at|date:"Y-m-d H:i" }})</span>
       {% else %}
         <span>Deferred {{ bag.expires_at|date:"Y-m-d H:i" }}</span>
@@ -87,9 +89,13 @@
         {% include "components/confirmation.html" with confirm_title="Release blood bag to inventory?" confirm_text=bag.bag_code|add:" will move to AVAILABLE and become reservable/issuable. Required test results are re-validated at release time." confirm_button="Confirm Release" %}
       </form>
     </div>
-    {% elif can_release and bag.is_expired_by_date %}
+    {% elif can_release and not checklist.release_expiry %}
     <div class="rounded-2xl border border-brand-200 bg-brand-50 p-4 text-sm text-brand-800">
-      <strong>Cannot release:</strong> this bag is past its deferred date ({{ bag.expires_at|date:"Y-m-d H:i" }}). Move it to Deferred or Discarded below.
+      <strong>Requires configuration.</strong> An administrator must configure the component shelf life before release.
+    </div>
+    {% elif can_release and checklist.past_release_expiry %}
+    <div class="rounded-2xl border border-brand-200 bg-brand-50 p-4 text-sm text-brand-800">
+      <strong>Cannot release:</strong> this bag is past its deferred date ({{ checklist.release_expiry|date:"Y-m-d H:i" }}). Move it to Deferred or Discarded below.
     </div>
     {% endif %}
 
@@ -403,7 +409,7 @@
         <div class="flex justify-between gap-3 py-2.5"><dt class="text-ink-500">Donation</dt><dd class="text-right">{% if bag.donation %}<a class="font-medium text-brand-600 hover:text-brand-700" href="{% url 'donations:detail' bag.donation.pk %}" hx-get="{% url 'donations:detail' bag.donation.pk %}" hx-target="#modal-root" hx-swap="innerHTML">{{ bag.donation.donation_code }}</a>{% else %}<span class="text-ink-400">External bag</span>{% endif %}</dd></div>
         <div class="flex justify-between gap-3 py-2.5"><dt class="text-ink-500">Donor</dt><dd class="text-right">{% if bag.donor %}<a class="font-medium text-brand-600 hover:text-brand-700" href="{% url 'donors:detail' bag.donor.pk %}" hx-get="{% url 'donors:detail' bag.donor.pk %}" hx-target="#modal-root" hx-swap="innerHTML">{{ bag.donor.donor_code }} &middot; {{ bag.donor.full_name }}</a>{% else %}<span class="text-ink-400">&mdash;</span>{% endif %}</dd></div>
         <div class="flex justify-between gap-3 py-2.5"><dt class="text-ink-500">Collected</dt><dd class="text-right tabular-nums text-ink-700">{{ bag.collected_at|date:"Y-m-d H:i" }}</dd></div>
-        <div class="flex justify-between gap-3 py-2.5"><dt class="text-ink-500">Deferred Date</dt><dd class="text-right tabular-nums text-ink-700">{{ bag.expires_at|date:"Y-m-d H:i" }}</dd></div>
+        <div class="flex justify-between gap-3 py-2.5"><dt class="text-ink-500">Deferred Date</dt><dd class="text-right tabular-nums text-ink-700">{% if bag.expires_at %}{{ bag.expires_at|date:"Y-m-d H:i" }}{% else %}Pending{% endif %}</dd></div>
         <div class="flex justify-between gap-3 py-2.5"><dt class="text-ink-500">Location</dt><dd class="text-right text-ink-700">{{ bag.location|default:"—" }}{% if bag.storage_position %} &middot; {{ bag.storage_position }}{% endif %}</dd></div>
         {% if bag.released_at %}<div class="flex justify-between gap-3 py-2.5"><dt class="text-ink-500">Released</dt><dd class="text-right text-xs text-ink-700">{{ bag.released_at|date:"Y-m-d H:i" }}<span class="block text-ink-400">by {{ bag.released_by.get_full_name|default:bag.released_by.username }}</span></dd></div>{% endif %}
       </dl>

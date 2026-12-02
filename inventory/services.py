@@ -126,8 +126,8 @@ def _statement_rows(bags):
             bag.get_status_display(),
             bag.volume_ml,
             timezone.localtime(bag.collected_at).strftime("%Y-%m-%d"),
-            timezone.localtime(bag.expires_at).strftime("%Y-%m-%d"),
-            bag.days_until_expiry,
+            timezone.localtime(bag.expires_at).strftime("%Y-%m-%d") if bag.expires_at else "Requires configuration",
+            bag.days_until_expiry if bag.expires_at else "-",
             " / ".join(p for p in (bag.location, bag.storage_position) if p) or "-",
             bag.donor.donor_code if bag.donor else "external",
         ])
@@ -217,12 +217,21 @@ def build_inventory_statement(request):
 
 class InventoryService:
     @staticmethod
+    def _configured_expiry(component, collected_at):
+        if component.default_shelf_life_days > 0:
+            try:
+                return collected_at + timedelta(days=component.default_shelf_life_days)
+            except OverflowError:
+                pass
+        return None
+
+    @staticmethod
     def create_bag_from_donation(donation, *, component, volume_ml, collected_at,
                                  location="", storage_position="", actor=None, request=None):
         """Register a collected bag. Starts QUARANTINED — never auto-available."""
         from audit import services as audit
 
-        expires_at = collected_at + timedelta(days=component.default_shelf_life_days)
+        expires_at = InventoryService._configured_expiry(component, collected_at)
         with transaction.atomic():
             bag = BloodBag.objects.create(
                 donation=donation,
@@ -257,11 +266,14 @@ class InventoryService:
         """Register a bag from an external source (no donation record). Audited."""
         from audit import services as audit
 
+        expires_at = InventoryService._configured_expiry(component, collected_at)
+        if expires_at is None:
+            raise InventoryError("Requires configuration: configure the component shelf life before registering an external bag.")
         with transaction.atomic():
             bag = BloodBag.objects.create(
                 donation=None, donor=donor, blood_type=blood_type, component=component,
                 collected_at=collected_at,
-                expires_at=collected_at + timedelta(days=component.default_shelf_life_days),
+                expires_at=expires_at,
                 volume_ml=volume_ml, location=location, storage_position=storage_position,
                 status=BloodBag.Status.QUARANTINED,
             )
@@ -342,9 +354,12 @@ class InventoryService:
             and item["latest"].verified_by_id is None
         ]
 
+        expiry = bag.expires_at or InventoryService._configured_expiry(bag.component, bag.collected_at)
+        past_release_expiry = expiry is not None and expiry <= timezone.now()
         ready_to_release = (
             bag.can_transition_to("AVAILABLE")
-            and not bag.is_expired_by_date
+            and expiry is not None
+            and not past_release_expiry
             and required_total > 0
             and verified_count == required_total
             and not unacceptable
@@ -388,6 +403,8 @@ class InventoryService:
             "unverified_results": unverified_results,
             "unacceptable": unacceptable,
             "ready_to_release": ready_to_release,
+            "release_expiry": expiry,
+            "past_release_expiry": past_release_expiry,
             "workflow_steps": workflow_steps,
         }
 
@@ -512,9 +529,15 @@ class InventoryService:
                     f"Illegal transition {previous} → {new_status}. "
                     f"Allowed: {', '.join(bag.TRANSITIONS.get(previous, [])) or 'none (terminal state)'}."
                 )
-            if new_status in ("AVAILABLE", "RESERVED", "ISSUED") and bag.is_expired_by_date:
-                raise InventoryError("Bag is past its deferred date and cannot re-enter usable stock.")
             is_release = new_status == "AVAILABLE" and previous in ("TESTING", "QUARANTINED", "RETURNED")
+            expiry = bag.expires_at
+            if is_release and expiry is None:
+                expiry = InventoryService._configured_expiry(bag.component, bag.collected_at)
+            if new_status in ("AVAILABLE", "RESERVED", "ISSUED"):
+                if expiry is None:
+                    raise InventoryError("Requires configuration: configure the component shelf life before release.")
+                if expiry <= timezone.now():
+                    raise InventoryError("Bag is past its deferred date and cannot re-enter usable stock.")
             if is_release:
                 InventoryService._guard_release(bag)
 
@@ -524,6 +547,11 @@ class InventoryService:
                 bag.released_at = timezone.now()
                 bag.screening_status = BloodBag.ScreeningStatus.COMPLETE
             update_fields = ["status", "released_by", "released_at", "screening_status"]
+            if is_release and bag.expires_at is None:
+                bag.expires_at = expiry
+                update_fields.append("expires_at")
+                audit.log(request, user=actor, action="BLOOD_BAG_EXPIRY_CONFIGURED", module="inventory", obj=bag,
+                          before={"expires_at": None}, after={"expires_at": expiry.isoformat()})
 
             txn_type = _TXN_FOR_STATUS.get(new_status, InventoryTransaction.TxnType.ADJUSTMENT)
             if override:

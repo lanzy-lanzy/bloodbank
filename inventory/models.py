@@ -64,9 +64,11 @@ class BloodComponent(models.Model):
         return self.name
 
     @classmethod
-    def blood_only_active(cls):
+    def blood_only_active(cls, *, include_unconfigured=False):
         """Active components focused on blood only (e.g. Whole Blood, Packed Red Blood Cells)."""
-        qs = cls.objects.filter(is_active=True, default_shelf_life_days__gt=0)
+        qs = cls.objects.filter(is_active=True)
+        if not include_unconfigured:
+            qs = qs.filter(default_shelf_life_days__gt=0)
         blood_qs = qs.filter(
             models.Q(code__iexact="wb")
             | models.Q(code__iexact="prbc")
@@ -147,7 +149,7 @@ class BloodBag(models.Model):
     blood_type = models.ForeignKey(BloodType, on_delete=models.PROTECT, related_name="bags")
     component = models.ForeignKey(BloodComponent, on_delete=models.PROTECT, related_name="bags")
     collected_at = models.DateTimeField()
-    expires_at = models.DateTimeField()
+    expires_at = models.DateTimeField(null=True, blank=True)
     volume_ml = models.PositiveIntegerField(default=450)
     location = models.CharField(max_length=120, blank=True, help_text="Storage facility / fridge")
     storage_position = models.CharField(max_length=60, blank=True)
@@ -164,6 +166,14 @@ class BloodBag(models.Model):
 
     class Meta:
         ordering = ["-collected_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(expires_at__isnull=False) | ~models.Q(
+                    status__in=["AVAILABLE", "RESERVED", "ISSUED", "RETURNED", "TRANSFUSED", "EXPIRED"],
+                ),
+                name="bloodbag_expiry_required_for_stock",
+            ),
+        ]
         indexes = [
             models.Index(fields=["status", "expires_at"]),
             models.Index(fields=["blood_type", "component", "status"]),
@@ -183,11 +193,11 @@ class BloodBag(models.Model):
 
     @property
     def is_expired_by_date(self):
-        return self.expires_at <= timezone.now()
+        return self.expires_at is not None and self.expires_at <= timezone.now()
 
     @property
     def days_until_expiry(self):
-        return (self.expires_at - timezone.now()).days
+        return (self.expires_at - timezone.now()).days if self.expires_at else None
 
 
 class TestResult(models.Model):

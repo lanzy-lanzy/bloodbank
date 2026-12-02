@@ -115,7 +115,7 @@ REPORTS = {
         "queryset": lambda params: _bags_qs(params),
         "rows": lambda qs: [[b.bag_code, str(b.blood_type), str(b.component), b.get_status_display(),
                              timezone.localtime(b.collected_at).strftime("%Y-%m-%d %H:%M"),
-                             timezone.localtime(b.expires_at).strftime("%Y-%m-%d %H:%M"),
+                             timezone.localtime(b.expires_at).strftime("%Y-%m-%d %H:%M") if b.expires_at else "Requires configuration",
                              b.volume_ml, b.location or "—"]
                             for b in qs.select_related("blood_type", "component")],
     },
@@ -142,7 +142,7 @@ REPORTS = {
         "queryset": lambda params: _bags_qs(params, statuses=["EXPIRED", "DISCARDED"]),
         "rows": lambda qs: [[b.bag_code, str(b.blood_type), b.get_status_display(),
                              timezone.localtime(b.collected_at).strftime("%Y-%m-%d"),
-                             timezone.localtime(b.expires_at).strftime("%Y-%m-%d"),
+                             timezone.localtime(b.expires_at).strftime("%Y-%m-%d") if b.expires_at else "Requires configuration",
                              b.transactions.first().reason if b.transactions.exists() else "—"]
                             for b in qs.select_related("blood_type").prefetch_related("transactions")],
     },

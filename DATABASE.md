@@ -120,12 +120,13 @@ it never changes donor status or eligibility.
 `bag_code` auto `BB-YYYY-NNNNNN` (this is the only value safe for labels /
 QR codes — it exposes no donor information), `donation` (null only for
 audited external registrations), `donor`, `blood_type`, `component`,
-`collected_at`, `expires_at` (derived from component shelf life at
-collection; per-component override possible), `status` state machine,
+`collected_at`, `expires_at` (derived from the configured component shelf life,
+or null for units collected into quarantine while configuration is pending), `status` state machine,
 `released_by/released_at`, `screening_status`.
 Constraint surface: state machine enforced in `InventoryService.transition`
-with `select_for_update`; expiration date re-checked on every transition
-into usable stock.
+with `select_for_update`. Release derives a missing expiry from the approved
+shelf life and the original collection time. A database constraint requires an
+expiry for released and deferred stock.
 
 ### inventory.TestResult
 `bag`, `test_type`, `result` (raw value text), `result_status`

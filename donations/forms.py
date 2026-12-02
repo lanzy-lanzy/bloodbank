@@ -34,7 +34,7 @@ class CollectionForm(StyledFormMixin, forms.Form):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["component"].queryset = BloodComponent.blood_only_active()
+        self.fields["component"].queryset = BloodComponent.blood_only_active(include_unconfigured=True)
         from django.utils import timezone
         if not self.is_bound:
             self.fields["collected_at"].initial = timezone.localtime().strftime("%Y-%m-%dT%H:%M")
