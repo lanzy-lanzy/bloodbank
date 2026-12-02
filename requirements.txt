@@ -9,3 +9,6 @@ PyMySQL>=1.1
 # preview + "Download PDF" both render through it). Pure Python: it needs no
 # native pango/cairo/GTK toolchain, unlike WeasyPrint.
 xhtml2pdf>=0.2.11,<0.3
+# Production WSGI server and PostgreSQL driver for PaaS deployments
+gunicorn>=23.0
+psycopg[binary]>=3.2
