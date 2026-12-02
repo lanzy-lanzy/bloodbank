@@ -1832,7 +1832,7 @@ body:has(.bb-dialog[open]) { overflow: hidden; }
    ========================================================================== */
 
 /* Luminous ambient mesh canvas behind frosted glass (Light Mode) */
-:root:not([data-theme="dark"]) body:not(.bb-auth-shell) {
+:root:not([data-theme="dark"]) body:not(.bb-auth-shell):not(.bb-landing) {
   background-color: #f2f4fb;
   background-image:
     radial-gradient(46% 38% at 10% 6%, rgba(253, 10, 25, 0.09), transparent 70%),
@@ -1843,7 +1843,7 @@ body:has(.bb-dialog[open]) { overflow: hidden; }
 }
 
 /* Deep midnight sapphire-orchid ambient mesh canvas (Dark Mode) */
-[data-theme="dark"] body:not(.bb-auth-shell) {
+[data-theme="dark"] body:not(.bb-auth-shell):not(.bb-landing) {
   background-color: #0e1821;
   background-image:
     radial-gradient(46% 38% at 12% 8%, rgba(232, 0, 101, 0.18), transparent 68%),
