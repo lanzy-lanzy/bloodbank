@@ -243,3 +243,34 @@ class SeedDeployUsersTests(TestCase):
         staff.refresh_from_db()
         self.assertTrue(admin.check_password("NewPass456!"))
         self.assertTrue(staff.check_password("NewPass456!"))
+
+
+class SeedDeployTests(TestCase):
+    def test_seeds_registration_choices_and_preserves_existing_blood_types(self):
+        from unittest.mock import patch
+
+        from django.core.management import call_command
+        from django.urls import reverse
+
+        from accounts.models import User
+        from audit.models import AuditLog
+        from inventory.models import BloodType
+
+        with patch.dict("os.environ", {"DEPLOY_ADMIN_PASSWORD": "", "DEPLOY_STAFF_PASSWORD": ""}):
+            call_command("seed_deploy")
+            response = self.client.get(reverse("public_registration:register"))
+            self.assertEqual(response.status_code, 200)
+            choices = response.context["form"].fields["blood_type"].queryset
+            self.assertEqual({blood_type.code for blood_type in choices},
+                             {"A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"})
+
+            blood_type = BloodType.objects.get(abo="O", rh="NEG")
+            blood_type.is_active = False
+            blood_type.save(update_fields=["is_active"])
+            call_command("seed_deploy")
+
+        blood_type.refresh_from_db()
+        self.assertFalse(blood_type.is_active)
+        self.assertEqual(BloodType.objects.count(), 8)
+        self.assertEqual(AuditLog.objects.filter(action="BLOOD_TYPE_CONFIGURED").count(), 8)
+        self.assertFalse(User.objects.exists())
