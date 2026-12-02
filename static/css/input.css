@@ -909,7 +909,7 @@ body:has(.bb-dialog[open]) { overflow: hidden; }
    badge/logo ink are all derived from it.
    -------------------------------------------------------------------------- */
 :root {
-  --bb-sidebar-base: #1d6fc8;
+  --bb-sidebar-base: #b91c1c;
 }
 
 /* ---------- Sidebar ---------- */
