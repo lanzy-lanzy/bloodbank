@@ -54,7 +54,6 @@ class Command(BaseCommand):
                     "is_staff": True,
                     "is_superuser": True,
                     "is_active": True,
-                    "phone": "09170000011",
                 },
             },
             {
@@ -67,7 +66,6 @@ class Command(BaseCommand):
                     "is_staff": True,
                     "is_superuser": False,
                     "is_active": True,
-                    "phone": "09170000012",
                 },
             },
         ]

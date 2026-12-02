@@ -2,12 +2,13 @@
 import json
 from unittest import mock
 
+from django.core.management import call_command
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
 from core.testing import make_donor, make_user
-from notifications.models import Notification
+from notifications.models import Notification, NotificationTemplate
 from notifications.providers import (MockSMSProvider, SemaphoreSMSProvider,
                                       _normalize_ph_mobile, get_provider)
 from notifications.services import (NotificationError, NotificationService,
@@ -70,6 +71,24 @@ class DispatchTests(TestCase):
 @override_settings(SMS_PROVIDER="semaphore", SMS_API_KEY="test-key-not-secret",
                    SMS_SENDER_NAME="BLOODBANK")
 class SemaphoreSMSProviderTests(TestCase):
+    def test_deploy_seed_enables_registration_sms_and_preserves_admin_edits(self):
+        with mock.patch.dict("os.environ", {"DEPLOY_ADMIN_PASSWORD": "", "DEPLOY_STAFF_PASSWORD": ""}):
+            call_command("seed_deploy")
+            template = NotificationTemplate.objects.get(code="registration_approved")
+            template.subject = "Your registration has been approved"
+            template.save(update_fields=["subject"])
+            call_command("seed_deploy")
+
+        user = make_user("sms-applicant", role="DONOR", phone="09171234567")
+        accepted = json.dumps([{"message_id": 1, "status": "Queued"}])
+        with mock.patch.object(SemaphoreSMSProvider, "_post", return_value=(200, accepted)) as post:
+            NotificationService.send_to_user(user, "registration_approved", {"full_name": "Applicant"})
+
+        post.assert_called_once()
+        sms = Notification.objects.get(user=user, channel="sms")
+        self.assertEqual(sms.delivery_status, Notification.DeliveryStatus.SENT)
+        self.assertEqual(sms.subject, "Your registration has been approved")
+
     def setUp(self):
         self.donor = make_donor()  # contact_number 0900-000-0000
         self.provider = SemaphoreSMSProvider()
