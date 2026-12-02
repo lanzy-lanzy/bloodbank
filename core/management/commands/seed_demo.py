@@ -296,16 +296,11 @@ class Command(BaseCommand):
 
     # ---------------------------------------------------------- notifications
     def _seed_templates(self):
+        from notifications.defaults import seed_sms_templates
         from notifications.models import NotificationTemplate
 
+        seed_sms_templates()
         defs = [
-            ("emergency_alert", "Emergency Blood Request — {{ blood_type }}",
-             "Dear {{ donor_name }}, an EMERGENCY request for {{ quantity }} unit(s) of "
-             "{{ blood_type }} {{ component }} was issued by {{ organization }} "
-             "(request {{ request_id }}, needed by {{ required_by }}). "
-             "If you are available to donate, please respond: {{ response_url }} "
-             "Your response indicates availability only — standard screening still applies.",
-             "in_app,sms"),
             ("emergency_request_alert", "Emergency request {{ request_id }}",
              "Emergency blood request {{ request_id }} from {{ organization }} "
              "(urgency: {{ urgency }}) is awaiting staff action.",
@@ -321,10 +316,6 @@ class Command(BaseCommand):
              "Blood request {{ request_id }} for {{ organization }} was not approved. "
              "Reason: {{ rejection_reason }}. Please contact the blood bank for details.",
              "in_app"),
-            ("appointment_reminder", "Donation appointment reminder",
-             "Dear {{ donor_name }}, this is a reminder of your donation appointment on "
-             "{{ appointment_date }} at {{ appointment_time }} ({{ location }}).",
-             "in_app,sms"),
             ("expiration_alert", "Blood bags expiring soon",
              "{{ quantity }} blood bag(s) will expire within the configured alert window. "
              "Review inventory: {{ bag_code }}.",
@@ -337,18 +328,6 @@ class Command(BaseCommand):
              "Dear {{ donor_name }}, congratulations — you reached tier {{ tier_name }} "
              "with {{ points }} points.",
              "in_app"),
-            ("registration_submitted", "New {{ role }} registration — {{ full_name }}",
-             "A new {{ role }} registration from {{ full_name }} is awaiting review. "
-             "Open Registrations to approve or reject it.",
-             "in_app,sms"),
-            ("registration_approved", "Registration approved",
-             "Dear {{ full_name }}, your registration has been approved — you can now "
-             "sign in to the blood bank system.",
-             "in_app,sms"),
-            ("registration_rejected", "Registration not approved",
-             "Dear {{ full_name }}, your registration was not approved. "
-             "Reason: {{ rejection_reason }} You may contact the blood bank for details.",
-             "in_app,sms"),
         ]
         for code, subject, body, channels in defs:
             NotificationTemplate.objects.get_or_create(
