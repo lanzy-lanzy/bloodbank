@@ -7,6 +7,7 @@ app_name = "notifications"
 urlpatterns = [
     path("", views.InboxView.as_view(), name="inbox"),
     path("badge/", views.InboxBadgeView.as_view(), name="inbox_badge"),
+    path("nav-badge/", views.InboxNavBadgeView.as_view(), name="inbox_nav_badge"),
     path("dropdown/", views.InboxDropdownView.as_view(), name="inbox_dropdown"),
     path("donor-requests/", views.DonorRequestNotificationsView.as_view(), name="donor_requests"),
     path("donor-requests/badge/", views.DonorRequestBadgeView.as_view(), name="donor_requests_badge"),

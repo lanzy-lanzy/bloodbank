@@ -89,11 +89,16 @@ class NotificationOpenView(View):
 
 class InboxBadgeView(View):
     def get(self, request):
-        donor = getattr(request.user, "donor_profile", None)
-        count = Notification.objects.filter(channel="in_app", is_read=False).filter(
-            Q(user=request.user) | (Q(donor=donor) if donor else Q(pk__in=[]))
-        ).count()
+        count = visible_notifications(request.user).filter(is_read=False).count()
         return render(request, "notifications/_badge.html", {"count": count})
+
+
+class InboxNavBadgeView(View):
+    """Sidebar counter badge: unread in-app notifications for the signed-in user."""
+
+    def get(self, request):
+        count = visible_notifications(request.user).filter(is_read=False).count()
+        return render(request, "components/nav_badge.html", {"count": count})
 
 
 class DonorRequestNotificationsView(RoleRequiredMixin, View):
