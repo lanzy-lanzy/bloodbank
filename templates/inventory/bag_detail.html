@@ -60,32 +60,65 @@
   {# Main Column (Top on mobile & main 2/3 on desktop): Screening + Release Workflow #}
   <div class="space-y-5 xl:col-span-2">
 
-    {# Primary Release CTA when all required tests are passed & verified #}
-    {% if checklist.ready_to_release %}
-    <div class="rounded-2xl border border-emerald-300 bg-emerald-50/80 p-4 sm:p-5 shadow-sm" x-data="{ confirmOpen: false }">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-wrap items-center gap-2">
-          <span class="inline-flex items-center rounded-full bg-emerald-600 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">Ready</span>
-          <h2 class="text-sm font-bold text-emerald-950 sm:text-base">Release to Available Stock</h2>
+    {# Release Box: ALWAYS visible for releasable states so user sees how to release #}
+    {% if bag.status == "QUARANTINED" or bag.status == "TESTING" or bag.status == "RETURNED" %}
+      {% if checklist.ready_to_release %}
+      <div class="rounded-2xl border border-emerald-300 bg-emerald-50/80 p-4 sm:p-5 shadow-sm" x-data="{ confirmOpen: false }">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="inline-flex items-center rounded-full bg-emerald-600 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">Ready</span>
+            <h2 class="text-sm font-bold text-emerald-950 sm:text-base">Release to Available Stock</h2>
+          </div>
+          <span class="text-xs font-medium text-emerald-700">{{ checklist.verified_count }}/{{ checklist.required_total }} verified</span>
         </div>
-        <span class="text-xs font-medium text-emerald-700">{{ checklist.required_total }}/{{ checklist.required_total }} tests verified</span>
+        <form method="post" action="{% url 'inventory:bag_release' bag.pk %}" @submit.prevent="confirmOpen = true"
+              class="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+          {% csrf_token %}
+          <input type="hidden" name="confirm" value="RELEASE">
+          <input type="text" name="reason" maxlength="255" placeholder="Release note (optional)"
+                 class="w-full flex-1 rounded-xl border border-emerald-300 bg-white px-3.5 py-2 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none">
+          <button type="submit" class="w-full shrink-0 rounded-xl bg-emerald-600 px-5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 sm:w-auto">
+            Release Bag
+          </button>
+          {% include "components/confirmation.html" with confirm_title="Release blood bag?" confirm_text=bag.bag_code|add:" will move to AVAILABLE for patient requests." confirm_button="Confirm Release" %}
+        </form>
       </div>
-      <form method="post" action="{% url 'inventory:bag_release' bag.pk %}" @submit.prevent="confirmOpen = true"
-            class="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
-        {% csrf_token %}
-        <input type="hidden" name="confirm" value="RELEASE">
-        <input type="text" name="reason" maxlength="255" placeholder="Release note (optional)"
-               class="w-full flex-1 rounded-xl border border-emerald-300 bg-white px-3.5 py-2 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none">
-        <button type="submit" class="w-full shrink-0 rounded-xl bg-emerald-600 px-5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 sm:w-auto">
-          Release Bag
-        </button>
-        {% include "components/confirmation.html" with confirm_title="Release blood bag?" confirm_text=bag.bag_code|add:" will move to AVAILABLE for patient requests." confirm_button="Confirm Release" %}
-      </form>
-    </div>
-    {% elif can_release and bag.is_expired_by_date %}
-    <div class="rounded-2xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800">
-      <strong>Past deferred date</strong> ({{ bag.expires_at|date:"Y-m-d H:i" }}) &mdash; cannot release.
-    </div>
+      {% else %}
+      <div class="flex flex-col gap-3 rounded-2xl border border-ink-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-5">
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-amber-700 ring-1 ring-inset ring-amber-200">Release Locked</span>
+            <h2 class="text-sm font-bold text-ink-900">Release to Available Stock</h2>
+          </div>
+          <p class="mt-1 text-xs text-ink-500">
+            {% if bag.is_expired_by_date %}
+              Past deferred date ({{ bag.expires_at|date:"Y-m-d H:i" }}) &mdash; cannot release.
+            {% elif not checklist.required_total %}
+              No required tests enabled yet. Mark at least one test as Required in Settings &rarr; Blood Bank.
+            {% elif checklist.unacceptable %}
+              Failed test: {{ checklist.unacceptable|join:", " }}. Retest or discard/reject below.
+            {% elif checklist.missing %}
+              Complete &amp; save below: {{ checklist.missing|join:", " }}.
+            {% elif checklist.unverified %}
+              Verify passed tests to unlock release.
+            {% endif %}
+          </p>
+        </div>
+        <div class="flex shrink-0 flex-wrap items-center gap-2">
+          {% if not checklist.required_total and user.role == "ADMIN" %}
+            <a href="{% url 'settings_app:blood_bank' %}" class="rounded-xl bg-brand-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-brand-700">Open Settings</a>
+          {% elif checklist.unverified_results %}
+            <form method="post" action="{% url 'inventory:tests_verify_all' bag.pk %}">
+              {% csrf_token %}
+              <button type="submit" class="rounded-xl bg-amber-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-amber-700">&#10003; Verify All</button>
+            </form>
+          {% endif %}
+          <button type="button" disabled class="cursor-not-allowed rounded-xl bg-ink-100 px-4 py-2 text-xs font-semibold text-ink-400">
+            Release Bag
+          </button>
+        </div>
+      </div>
+      {% endif %}
     {% endif %}
 
     {# Unified Safety Screening & Quick Verification Panel #}
@@ -314,12 +347,13 @@
       {% endif %}
     </div>
 
-    {# Other Status Transitions (Discard, Reject, Deferred, etc.) #}
-    <div class="overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-sm">
-      <div class="border-b border-ink-100 bg-ink-50/50 px-4 py-3 sm:px-5">
-        <h2 class="text-sm font-bold text-ink-900">Other Transitions</h2>
-      </div>
-      <div class="p-4 sm:p-5">
+    {# Other Status Transitions (collapsed by default to keep screen uncluttered) #}
+    <details class="overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-sm">
+      <summary class="flex cursor-pointer select-none items-center justify-between bg-ink-50/50 px-4 py-3 text-sm font-bold text-ink-900 hover:text-brand-600 sm:px-5">
+        <span>Other Transitions</span>
+        <span class="text-xs font-medium text-ink-400">Discard / Reject &darr;</span>
+      </summary>
+      <div class="border-t border-ink-100 p-4 sm:p-5">
         {% with choices=transition_form.new_status.field.choices %}
         {% if choices|length > 1 %}
         <div x-data="{ status: '' }">
@@ -351,7 +385,7 @@
         {% endif %}
         {% endwith %}
       </div>
-    </div>
+    </details>
 
     {# Test Result History #}
     {% if test_results %}
