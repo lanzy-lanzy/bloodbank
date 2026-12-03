@@ -2,6 +2,7 @@ from django import forms
 
 from core.forms import StyledFormMixin, StyledModelForm
 from donations.models import Donation
+from inventory.forms import storage_position_choices
 from inventory.models import BloodComponent
 
 
@@ -30,11 +31,12 @@ class CollectionForm(StyledFormMixin, forms.Form):
         input_formats=["%Y-%m-%dT%H:%M", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M"],
     )
     location = forms.CharField(required=False, max_length=120)
-    storage_position = forms.CharField(required=False, max_length=60)
+    storage_position = forms.ChoiceField(required=False, choices=[])
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["component"].queryset = BloodComponent.blood_only_active()
+        self.fields["storage_position"].choices = storage_position_choices()
         from django.utils import timezone
         if not self.is_bound:
             self.fields["collected_at"].initial = timezone.localtime().strftime("%Y-%m-%dT%H:%M")

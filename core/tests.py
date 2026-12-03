@@ -346,3 +346,24 @@ class SeedDeployTests(TestCase):
         self.assertEqual(BloodType.objects.count(), 8)
         self.assertEqual(AuditLog.objects.filter(action="BLOOD_TYPE_CONFIGURED").count(), 8)
         self.assertFalse(User.objects.exists())
+
+    def test_seeds_blood_components_and_collection_dropdowns(self):
+        from unittest.mock import patch
+
+        from django.core.management import call_command
+
+        from donations.forms import CollectionForm
+        from inventory.models import BloodComponent
+
+        with patch.dict("os.environ", {"DEPLOY_ADMIN_PASSWORD": "", "DEPLOY_STAFF_PASSWORD": ""}):
+            call_command("seed_deploy")
+            call_command("seed_deploy")  # idempotent
+
+        self.assertEqual(BloodComponent.objects.count(), 5)
+        form = CollectionForm()
+        component_codes = set(form.fields["component"].queryset.values_list("code", flat=True))
+        self.assertEqual(component_codes, {"wb", "prbc"})
+        storage_values = {v for v, _ in form.fields["storage_position"].choices}
+        self.assertIn("", storage_values)
+        self.assertIn("Shelf 1", storage_values)
+        self.assertIn("Quarantine Tray 1", storage_values)

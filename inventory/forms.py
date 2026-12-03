@@ -3,6 +3,36 @@ from django import forms
 from core.forms import StyledFormMixin, StyledModelForm
 from inventory.models import BloodBag, TestResult, TestType
 
+DEFAULT_STORAGE_POSITIONS = [
+    "Shelf 1",
+    "Shelf 2",
+    "Shelf 3",
+    "Shelf 4",
+    "Shelf 5",
+    "Rack A",
+    "Rack B",
+    "Rack C",
+    "Quarantine Tray 1",
+    "Quarantine Tray 2",
+    "Freezer Shelf 1",
+    "Freezer Shelf 2",
+]
+
+
+def storage_position_choices() -> list[tuple[str, str]]:
+    """Dropdown choices for storage_position, preserving any existing DB values."""
+    values = list(DEFAULT_STORAGE_POSITIONS)
+    existing = (
+        BloodBag.objects.exclude(storage_position="")
+        .values_list("storage_position", flat=True)
+        .distinct()
+        .order_by("storage_position")
+    )
+    for pos in existing:
+        if pos not in values:
+            values.append(pos)
+    return [("", "---------")] + [(v, v) for v in values]
+
 
 class BagRegisterForm(StyledFormMixin, forms.Form):
     """Manual registration of an externally sourced bag (audited)."""
@@ -17,7 +47,7 @@ class BagRegisterForm(StyledFormMixin, forms.Form):
     donor = forms.ModelChoiceField(queryset=None, required=False,
                                    help_text="Optional donor reference if known.")
     location = forms.CharField(required=False, max_length=120)
-    storage_position = forms.CharField(required=False, max_length=60)
+    storage_position = forms.ChoiceField(required=False, choices=[])
     reason = forms.CharField(max_length=255, help_text="Why is this bag being registered without a donation record?")
 
     def __init__(self, *args, **kwargs):
@@ -28,6 +58,7 @@ class BagRegisterForm(StyledFormMixin, forms.Form):
         self.fields["blood_type"].queryset = BloodType.objects.filter(is_active=True)
         self.fields["component"].queryset = BloodComponent.blood_only_active()
         self.fields["donor"].queryset = Donor.objects.all()
+        self.fields["storage_position"].choices = storage_position_choices()
         if not self.is_bound:
             self.fields["collected_at"].initial = timezone.localtime().strftime("%Y-%m-%dT%H:%M")
 

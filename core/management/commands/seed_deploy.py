@@ -7,12 +7,21 @@ from django.core.management.base import BaseCommand
 from django.db import transaction
 
 from audit.services import log
-from inventory.models import BloodType
+from inventory.models import BloodComponent, BloodType
 from notifications.defaults import seed_sms_templates
+
+DEFAULT_COMPONENTS = [
+    ("Whole Blood", "wb", 35),
+    ("Packed Red Blood Cells", "prbc", 42),
+    ("Platelets", "plt", 5),
+    ("Fresh Frozen Plasma", "ffp", 365),
+    ("Cryoprecipitate", "cryo", 365),
+]
+PLACEHOLDER_NOTE = "Default placeholder — requires institutional validation/approval."
 
 
 class Command(BaseCommand):
-    help = "Seed ABO/Rh blood types, SMS templates and configured initial users."
+    help = "Seed ABO/Rh blood types, blood components, SMS templates and configured initial users."
 
     @transaction.atomic
     def handle(self, *args, **options):
@@ -24,6 +33,22 @@ class Command(BaseCommand):
                     log(action="BLOOD_TYPE_CONFIGURED", module="settings", obj=blood_type)
                     created_count += 1
         self.stdout.write(f"Created {created_count} blood type(s).")
+
+        created_components = 0
+        for name, code, days in DEFAULT_COMPONENTS:
+            component, created = BloodComponent.objects.get_or_create(
+                code=code,
+                defaults={
+                    "name": name,
+                    "default_shelf_life_days": days,
+                    "description": f"{PLACEHOLDER_NOTE} Shelf life is a placeholder.",
+                },
+            )
+            if created:
+                log(action="COMPONENT_CONFIGURED", module="settings", obj=component)
+                created_components += 1
+        self.stdout.write(f"Created {created_components} blood component(s).")
+
         self.stdout.write(f"Created {seed_sms_templates()} SMS notification template(s).")
 
         if os.environ.get("DEPLOY_ADMIN_PASSWORD") and os.environ.get("DEPLOY_STAFF_PASSWORD"):
