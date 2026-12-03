@@ -528,6 +528,7 @@ class BloodRequestService:
             )
             code = "request_approved_sms"
         else:
+            context["rejection_reason"] = (blood_request.rejection_reason or "").strip()
             code = "request_rejected_sms"
         try:
             NotificationService.send_to_user(

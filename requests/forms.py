@@ -1,7 +1,7 @@
 from django import forms
 from django.utils import timezone
 
-from core.forms import StyledModelForm
+from core.forms import StyledFormMixin, StyledModelForm
 from requests.models import BloodRequest, Organization, RequestItem
 
 
@@ -79,11 +79,18 @@ class OrganizationForm(StyledModelForm):
         fields = ["name", "org_type", "address", "contact_number", "license_number", "is_active"]
 
 
-class RejectForm(forms.Form):
-    reason = forms.CharField(widget=forms.Textarea(attrs={"rows": 3}), required=True)
+class RejectForm(StyledFormMixin, forms.Form):
+    reason = forms.CharField(
+        widget=forms.Textarea(attrs={
+            "rows": 2,
+            "placeholder": "Enter reason for rejection…",
+            "class": "w-full resize-y",
+        }),
+        required=True,
+    )
 
 
-class AllocateForm(forms.Form):
+class AllocateForm(StyledFormMixin, forms.Form):
     bag = forms.ModelChoiceField(queryset=None, label="Blood bag")
 
     def __init__(self, *args, item=None, **kwargs):

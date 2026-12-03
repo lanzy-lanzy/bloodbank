@@ -28,6 +28,13 @@ SMS_TEMPLATES = (
     ("request_ready_for_pickup", "Blood Request {{ request_id }} Ready for Pickup",
      "Your blood request {{ request_id }} for {{ organization }} is READY FOR PICKUP "
      "at the blood bank counter ({{ bag_codes }})."),
+    ("request_approved", "Blood Request {{ request_id }} Approved",
+     "Your blood request {{ request_id }} for {{ organization }} has been approved."),
+    ("request_rejected", "Blood Request {{ request_id }} Not Approved",
+     "Your blood request {{ request_id }} for {{ organization }} was not approved. "
+     "Reason: {{ rejection_reason }}"),
+    ("request_fulfilled", "Blood Request {{ request_id }} Fulfilled",
+     "Your blood request {{ request_id }} for {{ organization }} has been picked up and fulfilled."),
 )
 
 
