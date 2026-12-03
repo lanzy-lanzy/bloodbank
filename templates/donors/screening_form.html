@@ -52,7 +52,7 @@
       {% with minimum=form.minimum_weight %}
       <p class="mt-3 text-xs text-ink-600">
         {% if minimum %}Configured minimum weight for clearance: <strong>{{ minimum }} kg</strong>.
-        {% else %}Requires configuration: a minimum donor weight is needed before clearance.{% endif %}
+        {% else %}Requires configuration: a minimum donor weight is needed before clearance.{% if user.role == "ADMIN" %} <a href="{% url 'settings_app:index' %}?category=eligibility" class="font-semibold text-brand-600 hover:underline">Configure in Settings &rarr;</a>{% endif %}{% endif %}
       </p>
       {% endwith %}
     </fieldset>

@@ -95,7 +95,7 @@
             <a href="{% url 'donors:screening_detail' donation.screening.pk %}" hx-get="{% url 'donors:screening_detail' donation.screening.pk %}" hx-target="#modal-root" hx-swap="innerHTML" class="text-brand-600 hover:text-brand-700 font-medium">View screening</a>
             <span class="ml-1">{% include "components/status_badge.html" with status=donation.screening.result %}</span>
           {% else %}
-            <a href="{% url 'donors:screening_create' donation.donor_id %}" hx-get="{% url 'donors:screening_create' donation.donor_id %}" hx-target="#modal-root" hx-swap="innerHTML" class="text-brand-600 hover:text-brand-700 font-medium">Start screening</a>
+            <a href="{% url 'donors:screening_create' donation.donor_id %}?donation={{ donation.pk }}" hx-get="{% url 'donors:screening_create' donation.donor_id %}?donation={{ donation.pk }}" hx-target="#modal-root" hx-swap="innerHTML" class="text-brand-600 hover:text-brand-700 font-medium">Start screening</a>
           {% endif %}
         </dd>
       </div>
@@ -104,6 +104,39 @@
         <dd class="mt-0.5 text-ink-800">{{ donation.donor.points_balance }} pts</dd>
       </div>
     </dl>
+    {% if donation.screening %}
+    <div class="mt-4 pt-4 border-t border-ink-100">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <span class="text-xs font-semibold uppercase tracking-wide text-ink-500">Vital Signs &amp; Screening</span>
+        <div class="flex items-center gap-2">
+          {% include "components/status_badge.html" with status=donation.screening.result %}
+          <a href="{% url 'donors:screening_detail' donation.screening.pk %}" hx-get="{% url 'donors:screening_detail' donation.screening.pk %}" hx-target="#modal-root" hx-swap="innerHTML" class="text-xs font-medium text-brand-600 hover:text-brand-700">Full details</a>
+        </div>
+      </div>
+      <dl class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
+        <div class="rounded-xl border border-ink-100 bg-ink-50/60 px-3 py-2">
+          <dt class="text-ink-400">Weight</dt>
+          <dd class="mt-0.5 font-semibold text-ink-900 tabular-nums">{% if donation.screening.weight_kg is not None %}{{ donation.screening.weight_kg }} kg{% else %}—{% endif %}</dd>
+        </div>
+        <div class="rounded-xl border border-ink-100 bg-ink-50/60 px-3 py-2">
+          <dt class="text-ink-400">Temp</dt>
+          <dd class="mt-0.5 font-semibold text-ink-900 tabular-nums">{% if donation.screening.temperature_c is not None %}{{ donation.screening.temperature_c }} &deg;C{% else %}—{% endif %}</dd>
+        </div>
+        <div class="rounded-xl border border-ink-100 bg-ink-50/60 px-3 py-2">
+          <dt class="text-ink-400">Hemoglobin</dt>
+          <dd class="mt-0.5 font-semibold text-ink-900 tabular-nums">{% if donation.screening.hemoglobin_g_dl is not None %}{{ donation.screening.hemoglobin_g_dl }} g/dL{% else %}—{% endif %}</dd>
+        </div>
+        <div class="rounded-xl border border-ink-100 bg-ink-50/60 px-3 py-2">
+          <dt class="text-ink-400">Blood Pressure</dt>
+          <dd class="mt-0.5 font-semibold text-ink-900 tabular-nums">{% if donation.screening.bp_systolic is not None and donation.screening.bp_diastolic is not None %}{{ donation.screening.bp_systolic }}/{{ donation.screening.bp_diastolic }} mmHg{% else %}—{% endif %}</dd>
+        </div>
+        <div class="rounded-xl border border-ink-100 bg-ink-50/60 px-3 py-2">
+          <dt class="text-ink-400">Pulse</dt>
+          <dd class="mt-0.5 font-semibold text-ink-900 tabular-nums">{% if donation.screening.pulse_bpm is not None %}{{ donation.screening.pulse_bpm }} bpm{% else %}—{% endif %}</dd>
+        </div>
+      </dl>
+    </div>
+    {% endif %}
     {% if donation.notes %}
     <div class="mt-4 pt-4 border-t border-ink-100">
       <dt class="text-xs text-ink-500 mb-1">Notes</dt>

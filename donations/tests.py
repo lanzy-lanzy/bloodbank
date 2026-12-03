@@ -147,3 +147,39 @@ class DonationViewGuardTests(TestCase):
         codes = set(form.fields["component"].queryset.values_list("code", flat=True))
         self.assertEqual(codes, {wb.code, prbc.code})
         self.assertTrue(bool(form.fields["collected_at"].initial))
+
+    def test_cleared_screening_auto_approves_registered_donation_and_shows_vitals(self):
+        from settings_app.services import set_setting
+
+        set_setting("min_weight_kg", 50, category="eligibility", value_type="int")
+        d = make_donation(self.donor, status="REGISTERED")
+        detail_url = reverse("donations:detail", kwargs={"pk": d.pk})
+        page = self.client.get(detail_url).content.decode()
+        self.assertIn(f"?donation={d.pk}", page)
+
+        resp = self.client.post(
+            reverse("donors:screening_create", kwargs={"pk": self.donor.pk}),
+            {
+                "donation": str(d.pk),
+                "weight_kg": "62",
+                "temperature_c": "36.5",
+                "hemoglobin_g_dl": "14.0",
+                "bp_systolic": "118",
+                "bp_diastolic": "76",
+                "pulse_bpm": "72",
+                "consent_given": "on",
+                "result": "CLEARED",
+            },
+        )
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(resp["Location"], detail_url)
+
+        d.refresh_from_db()
+        self.assertEqual(d.status, "APPROVED")
+        self.assertIsNotNone(d.screening)
+
+        updated_page = self.client.get(detail_url).content.decode()
+        self.assertIn("Vital Signs", updated_page)
+        self.assertIn("62.0 kg", updated_page)
+        self.assertIn("118/76 mmHg", updated_page)
+        self.assertIn("72 bpm", updated_page)

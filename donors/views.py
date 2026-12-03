@@ -278,19 +278,25 @@ class ScreeningCreateView(StaffRequiredMixin, View):
         if donation and donation.status in ("REGISTERED", "SCREENING"):
             from donations.services import DonationError, DonationService
             target = {"CLEARED": "APPROVED", "DEFERRED": "DEFERRED", "REJECTED": "REJECTED"}.get(screening.result)
-            if target and donation.can_transition_to(target):
-                try:
+            try:
+                if donation.status == "REGISTERED" and (target is None or not donation.can_transition_to(target)):
+                    DonationService.transition(donation, "SCREENING", actor=request.user, request=request)
+                    donation.refresh_from_db()
+                if target and donation.can_transition_to(target):
                     DonationService.transition(donation, target, actor=request.user, request=request,
                                                reason=f"Screening result: {screening.result}")
-                except DonationError as exc:
-                    messages.warning(request, str(exc))
-            elif donation.status == "REGISTERED":
-                DonationService.transition(donation, "SCREENING", actor=request.user, request=request)
+            except DonationError as exc:
+                messages.warning(request, str(exc))
 
         audit.log(request, action="SCREENING_COMPLETED", module="donors", obj=screening,
                   description=f"Screening for donor {donor.donor_code}: {screening.result}")
         messages.success(request, f"Screening recorded: {screening.get_result_display()}.")
-        return modal_success(request, fallback_redirect=reverse("donors:screening_detail", args=[screening.pk]))
+        fallback = (
+            reverse("donations:detail", args=[donation.pk])
+            if donation
+            else reverse("donors:screening_detail", args=[screening.pk])
+        )
+        return modal_success(request, fallback_redirect=fallback)
 
 
 class ScreeningDetailView(StaffRequiredMixin, View):
