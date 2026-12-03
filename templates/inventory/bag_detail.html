@@ -108,6 +108,8 @@
             <span class="rounded-full px-2.5 py-0.5 text-[11px] font-bold tabular-nums {% if checklist.verified_count == checklist.required_total %}bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200{% else %}bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-200{% endif %}">
               {{ checklist.verified_count }} / {{ checklist.required_total }} verified
             </span>
+          {% elif checklist.items and user.role == "ADMIN" %}
+            <a href="{% url 'settings_app:blood_bank' %}" class="text-xs font-medium text-brand-600 hover:underline">Mark required tests &rarr;</a>
           {% endif %}
         </div>
 
@@ -267,15 +269,15 @@
       {% endif %}
 
       {% if bag.status == "QUARANTINED" or bag.status == "TESTING" %}
-        {% if checklist.missing or checklist.unacceptable %}
+        {% if checklist.has_editable %}
         <div class="flex flex-col gap-3 border-t border-ink-100 bg-ink-50/50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
           <div class="flex flex-wrap items-center gap-3">
             <button type="button" @click="fillNonReactive()"
                     class="rounded-lg border border-ink-300 bg-white px-3 py-1.5 text-xs font-semibold text-ink-700 transition hover:bg-ink-50">
-              Mark Pending Non-reactive
+              Mark All Non-reactive
             </button>
             <label class="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-ink-700">
-              <input form="batch-screening-form" type="checkbox" name="verify_now" value="1"
+              <input form="batch-screening-form" type="checkbox" name="verify_now" value="1" checked
                      class="h-4 w-4 rounded border-ink-300 text-brand-600 focus:ring-brand-500">
               Verify on save
             </label>
@@ -287,9 +289,9 @@
         </div>
         {% endif %}
 
-        <details class="border-t border-ink-100 bg-ink-50/30">
-          <summary class="cursor-pointer select-none px-4 py-3 text-xs font-semibold text-ink-600 transition hover:text-brand-600 sm:px-5">
-            Record Test Result
+        <details class="border-t border-ink-100 bg-ink-50/20">
+          <summary class="cursor-pointer select-none px-4 py-2.5 text-[11px] font-medium text-ink-400 transition hover:text-ink-600 sm:px-5">
+            Record Test Result (retest / notes)
           </summary>
           <div class="border-t border-ink-100 px-4 py-4 sm:px-5">
             <form method="post" action="{% url 'inventory:bag_test' bag.pk %}" class="space-y-3">

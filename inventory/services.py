@@ -387,6 +387,7 @@ class InventoryService:
             "unverified": unverified,
             "unverified_results": unverified_results,
             "unacceptable": unacceptable,
+            "has_editable": any(item["state"] in ("missing", "unacceptable") for item in items),
             "ready_to_release": ready_to_release,
             "workflow_steps": workflow_steps,
         }
