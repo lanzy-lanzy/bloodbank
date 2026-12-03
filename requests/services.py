@@ -376,6 +376,8 @@ class BloodRequestService:
                     reserved.append(alloc)
                 except RequestError:
                     break
+        if reserved:
+            BloodRequestService._notify_ready_for_pickup(blood_request, reserved)
         return reserved
 
     @staticmethod
@@ -501,6 +503,46 @@ class BloodRequestService:
             )
         except NotificationError:
             logger.exception("Requester SMS template unavailable for %s", code)
+
+    @staticmethod
+    def _notify_ready_for_pickup(blood_request, allocations):
+        """Notify requester via in-app portal notification and SMS when bags are reserved for pickup."""
+        from notifications.services import NotificationError, NotificationService
+
+        if blood_request.is_walk_in or not allocations:
+            return
+        requester = blood_request.created_by
+        if requester is None or not requester.is_active:
+            return
+        bag_codes = ", ".join(a.bag.bag_code for a in allocations)
+        context = {
+            "request_id": blood_request.request_code,
+            "organization": blood_request.organization.name,
+            "bag_codes": bag_codes,
+            "bag_count": len(allocations),
+        }
+        try:
+            NotificationService.send_to_user(
+                requester, "request_ready_for_pickup", context,
+                channels=["in_app"],
+                blood_request=blood_request,
+            )
+        except Exception:  # noqa: BLE001
+            logger.exception("Requester in-app ready-for-pickup notification failed")
+
+        profile = getattr(requester, "requester_profile", None)
+        if (requester.role == "REQUESTER" and profile is not None
+                and profile.is_authorized
+                and profile.organization_id == blood_request.organization_id):
+            try:
+                NotificationService.send_to_user(
+                    requester, "request_ready_for_pickup", context,
+                    channels=["sms"],
+                    blood_request=blood_request,
+                    after_commit=True,
+                )
+            except NotificationError:
+                logger.exception("Requester ready-for-pickup SMS template unavailable")
 
     @staticmethod
     def expire_overdue(actor=None, request=None):

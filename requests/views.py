@@ -352,9 +352,12 @@ class RequestActionView(StaffRequiredMixin, View):
                 item = get_object_or_404(RequestItem, pk=request.POST.get("item"), request=blood_request)
                 form = AllocateForm(request.POST, item=item)
                 if form.is_valid():
-                    BloodRequestService.allocate_bag(item, form.cleaned_data["bag"],
-                                                     actor=request.user, request=request)
-                    messages.success(request, f"Bag {form.cleaned_data['bag'].bag_code} reserved.")
+                    alloc = BloodRequestService.allocate_bag(
+                        item, form.cleaned_data["bag"],
+                        actor=request.user, request=request,
+                    )
+                    BloodRequestService._notify_ready_for_pickup(blood_request, [alloc])
+                    messages.success(request, f"Bag {form.cleaned_data['bag'].bag_code} reserved — ready for pickup.")
                 else:
                     on_hand = form.fields["bag"].queryset.count()
                     label = f"{item.blood_type.code} {item.component.name}"

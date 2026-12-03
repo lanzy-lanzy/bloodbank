@@ -25,6 +25,9 @@ SMS_TEMPLATES = (
     ("registration_rejected", "Registration not approved",
      "Dear {{ full_name }}, your registration was not approved. "
      "Reason: {{ rejection_reason }} You may contact the blood bank for details."),
+    ("request_ready_for_pickup", "Blood Request {{ request_id }} Ready for Pickup",
+     "Your blood request {{ request_id }} for {{ organization }} is READY FOR PICKUP "
+     "at the blood bank counter ({{ bag_codes }})."),
 )
 
 

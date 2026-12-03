@@ -842,3 +842,54 @@ class StreamlinedPickupWorkflowTests(TestCase):
         self.assertEqual(bag.status, "ISSUED")
         self.assertEqual(req.status, BloodRequest.Status.FULFILLED)
         self.assertEqual(item.fulfilled_quantity, 1)
+
+    @override_settings(SMS_PROVIDER="semaphore", SMS_API_KEY="test-key", SMS_SENDER_NAME="RHUDumingag")
+    def test_ready_for_pickup_notifies_requester_in_app_and_sms(self):
+        import json
+        from notifications.defaults import seed_sms_templates
+        from notifications.providers import SemaphoreSMSProvider
+
+        seed_sms_templates()
+        admin = make_user("pickup-admin2", role="ADMIN")
+        org = make_org("Pickup Clinic 2")
+        requester = make_requester("pickup-req2", org=org)
+        requester.phone = "09171234567"
+        requester.save(update_fields=["phone"])
+        bt = make_blood_type("A", "POS")
+        comp = make_component("wb", "Whole Blood")
+        make_compat_rule(bt, bt, comp)
+        donor = make_donor(blood_type=bt)
+        bag = make_bag(donor, bt, comp, status="AVAILABLE")
+
+        req = make_request(org, created_by=requester, status="SUBMITTED")
+        make_item(req, bt, comp, quantity=1)
+
+        accepted = json.dumps([{"message_id": 42, "status": "Queued"}])
+        self.client.force_login(admin)
+        with patch.object(SemaphoreSMSProvider, "_post", return_value=(200, accepted)) as post:
+            with self.captureOnCommitCallbacks(execute=True):
+                resp = self.client.post(
+                    reverse("requests:action", kwargs={"pk": req.pk}),
+                    {"action": "approve", "auto_reserve": "1"},
+                )
+        self.assertEqual(resp.status_code, 302)
+        self.assertTrue(post.called)
+
+        in_app = Notification.objects.filter(
+            user=requester, channel="in_app", blood_request=req,
+            subject__icontains="Ready for Pickup",
+        )
+        sms = Notification.objects.filter(
+            user=requester, channel="sms", blood_request=req,
+            body__icontains="READY FOR PICKUP",
+        )
+        self.assertEqual(in_app.count(), 1)
+        self.assertEqual(sms.count(), 1)
+        self.assertIn(bag.bag_code, in_app.first().body)
+        self.assertIn(bag.bag_code, sms.first().body)
+        self.assertEqual(sms.first().delivery_status, Notification.DeliveryStatus.SENT)
+
+        # Requester sees the notification in their portal inbox dropdown
+        self.client.force_login(requester)
+        dropdown = self.client.get(reverse("notifications:inbox_dropdown"))
+        self.assertContains(dropdown, "Ready for Pickup")
