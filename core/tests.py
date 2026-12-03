@@ -216,33 +216,105 @@ class MobileValidatorTests(TestCase):
 
 class SeedDeployUsersTests(TestCase):
     def test_creates_admin_and_staff_with_default_password_idempotently(self):
+        from unittest.mock import patch
+
         from django.core.management import call_command
         from accounts.models import User
 
-        call_command("seed_deploy_users")
-        admin = User.objects.get(username="admin")
+        clean_env = {
+            "DEPLOY_ADMIN_USERNAME": "",
+            "DEPLOY_STAFF_USERNAME": "",
+            "DEPLOY_SEED_PASSWORD": "",
+            "DEPLOY_ADMIN_PASSWORD": "",
+            "DEPLOY_STAFF_PASSWORD": "",
+        }
+        with patch.dict("os.environ", clean_env):
+            call_command("seed_deploy_users")
+            admin = User.objects.get(username="admin")
+            staff = User.objects.get(username="staff")
+            self.assertEqual(admin.role, User.Role.ADMIN)
+            self.assertTrue(admin.is_superuser)
+            self.assertTrue(admin.check_password("admin123"))
+            self.assertEqual(staff.role, User.Role.STAFF)
+            self.assertTrue(staff.is_staff)
+            self.assertFalse(staff.is_superuser)
+            self.assertTrue(staff.check_password("admin123"))
+
+            # Re-running without explicit env passwords does not overwrite a rotated password.
+            admin.set_password("RotatedPass99!")
+            admin.save(update_fields=["password"])
+            call_command("seed_deploy_users")
+            admin.refresh_from_db()
+            self.assertTrue(admin.check_password("RotatedPass99!"))
+
+            # Explicit --update-password updates existing passwords.
+            call_command("seed_deploy_users", "--password", "NewPass456!", "--update-password")
+            admin.refresh_from_db()
+            staff.refresh_from_db()
+            self.assertTrue(admin.check_password("NewPass456!"))
+            self.assertTrue(staff.check_password("NewPass456!"))
+
+    def test_explicit_env_passwords_sync_and_unlock_existing_users(self):
+        from unittest.mock import patch
+
+        from django.core.management import call_command
+        from django.utils import timezone
+        from accounts.models import User
+
+        admin = User.objects.create_user(
+            username="admin",
+            password="OldPassword1!",
+            role=User.Role.ADMIN,
+            is_staff=True,
+            is_superuser=True,
+            is_locked=True,
+            locked_until=timezone.now() + timezone.timedelta(minutes=15),
+            failed_login_count=5,
+        )
+        with patch.dict(
+            "os.environ",
+            {
+                "DEPLOY_ADMIN_USERNAME": "admin",
+                "DEPLOY_STAFF_USERNAME": "staff",
+                "DEPLOY_ADMIN_PASSWORD": "SyncedAdmin2026!",
+                "DEPLOY_STAFF_PASSWORD": "SyncedStaff2026!",
+            },
+        ):
+            call_command("seed_deploy_users")
+
+        admin.refresh_from_db()
+        self.assertTrue(admin.check_password("SyncedAdmin2026!"))
+        self.assertFalse(admin.is_locked)
+        self.assertIsNone(admin.locked_until)
+        self.assertEqual(admin.failed_login_count, 0)
         staff = User.objects.get(username="staff")
-        self.assertEqual(admin.role, User.Role.ADMIN)
-        self.assertTrue(admin.is_superuser)
-        self.assertTrue(admin.check_password("admin123"))
-        self.assertEqual(staff.role, User.Role.STAFF)
-        self.assertTrue(staff.is_staff)
-        self.assertFalse(staff.is_superuser)
-        self.assertTrue(staff.check_password("admin123"))
+        self.assertTrue(staff.check_password("SyncedStaff2026!"))
 
-        # Re-running does not overwrite an existing user's changed password.
-        admin.set_password("RotatedPass99!")
-        admin.save(update_fields=["password"])
-        call_command("seed_deploy_users")
-        admin.refresh_from_db()
-        self.assertTrue(admin.check_password("RotatedPass99!"))
+    def test_failed_logins_do_not_trigger_automatic_lockout(self):
+        from django.urls import reverse
+        from accounts.models import User
 
-        # Explicit --update-password updates existing passwords.
-        call_command("seed_deploy_users", "--password", "NewPass456!", "--update-password")
-        admin.refresh_from_db()
-        staff.refresh_from_db()
-        self.assertTrue(admin.check_password("NewPass456!"))
-        self.assertTrue(staff.check_password("NewPass456!"))
+        user = User.objects.create_user(
+            username="nolock_admin",
+            password="CorrectPassword1!",
+            role=User.Role.ADMIN,
+            is_staff=True,
+            is_superuser=True,
+        )
+        login_url = reverse("accounts:login")
+        for _ in range(7):
+            resp = self.client.post(login_url, {"username": "nolock_admin", "password": "wrong"})
+            self.assertEqual(resp.status_code, 200)
+
+        user.refresh_from_db()
+        self.assertFalse(user.is_locked)
+        self.assertIsNone(user.locked_until)
+        self.assertFalse(user.is_locked_now)
+
+        ok_resp = self.client.post(
+            login_url, {"username": "nolock_admin", "password": "CorrectPassword1!"}
+        )
+        self.assertEqual(ok_resp.status_code, 302)
 
 
 class SeedDeployTests(TestCase):
