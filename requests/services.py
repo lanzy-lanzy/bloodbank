@@ -358,6 +358,43 @@ class BloodRequestService:
         return allocation
 
     @staticmethod
+    def auto_reserve_available(blood_request, *, actor=None, request=None):
+        """Reserve available compatible bags for each open item on an APPROVED request."""
+        reserved = []
+        for item in blood_request.items.select_related("blood_type", "component"):
+            needed = item.reservable_units
+            if needed <= 0:
+                continue
+            bags, _ = CompatibilityService.find_compatible_inventory(
+                item.blood_type, item.component, needed
+            )
+            for bag in bags[:needed]:
+                try:
+                    alloc = BloodRequestService.allocate_bag(
+                        item, bag, actor=actor, request=request
+                    )
+                    reserved.append(alloc)
+                except RequestError:
+                    break
+        return reserved
+
+    @staticmethod
+    def issue_all_reserved(blood_request, *, actor=None, request=None):
+        """Issue every RESERVED allocation on a request (marks picked up and deducts stock)."""
+        allocations = list(
+            blood_request.allocations.filter(status=Allocation.Status.RESERVED)
+            .select_related("bag", "item", "request")
+        )
+        if not allocations:
+            raise RequestError("No reserved bags are waiting for pickup on this request.")
+        issued = []
+        for alloc in allocations:
+            issued.append(
+                BloodRequestService.issue_allocation(alloc, actor=actor, request=request)
+            )
+        return issued
+
+    @staticmethod
     def mark_transfused(allocation, *, actor=None, request=None):
         """Record that issued blood was transfused (feedback from the requester,
         or from staff for a walk-in record, which has no requester account)."""

@@ -795,3 +795,50 @@ class WalkInRequestTests(TestCase):
         self.assertContains(self.client.get(reverse("requests:list")), "/requests/walk-ins/")
         self.client.force_login(requester)
         self.assertNotContains(self.client.get(reverse("requests:list")), "/requests/walk-ins/")
+
+
+class StreamlinedPickupWorkflowTests(TestCase):
+    def test_approve_auto_reserves_and_pickup_deducts_inventory(self):
+        admin = make_user("pickup-admin", role="ADMIN")
+        org = make_org("Pickup Clinic")
+        requester = make_requester("pickup-req", org=org)
+        bt = make_blood_type("O", "POS")
+        comp = make_component("wb", "Whole Blood")
+        make_compat_rule(bt, bt, comp)
+        donor = make_donor(blood_type=bt)
+        bag = make_bag(donor, bt, comp, status="AVAILABLE")
+
+        req = make_request(org, created_by=requester, status="SUBMITTED")
+        item = make_item(req, bt, comp, quantity=1)
+
+        # 1) Admin approves with auto_reserve=1 -> bag is reserved & ready for pickup
+        self.client.force_login(admin)
+        resp = self.client.post(
+            reverse("requests:action", kwargs={"pk": req.pk}),
+            {"action": "approve", "auto_reserve": "1"},
+        )
+        self.assertEqual(resp.status_code, 302)
+        req.refresh_from_db()
+        bag.refresh_from_db()
+        self.assertEqual(req.status, BloodRequest.Status.APPROVED)
+        self.assertEqual(bag.status, "RESERVED")
+
+        # Requester sees "Ready for Pickup"
+        self.client.force_login(requester)
+        req_page = self.client.get(reverse("requests:detail", kwargs={"pk": req.pk}))
+        self.assertContains(req_page, "Ready for Pickup")
+        self.assertNotContains(req_page, "Mark Picked Up")
+
+        # 2) Admin marks picked up -> bag moves to ISSUED (deducted) & request is FULFILLED
+        self.client.force_login(admin)
+        resp = self.client.post(
+            reverse("requests:action", kwargs={"pk": req.pk}),
+            {"action": "issue_all", "confirm": "ISSUE"},
+        )
+        self.assertEqual(resp.status_code, 302)
+        req.refresh_from_db()
+        bag.refresh_from_db()
+        item.refresh_from_db()
+        self.assertEqual(bag.status, "ISSUED")
+        self.assertEqual(req.status, BloodRequest.Status.FULFILLED)
+        self.assertEqual(item.fulfilled_quantity, 1)

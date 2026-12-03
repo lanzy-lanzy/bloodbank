@@ -37,6 +37,64 @@
 <div class="grid grid-cols-1 xl:grid-cols-3 gap-4">
   <div class="xl:col-span-2 space-y-4">
 
+    {# Primary status action banner: clear 2-step flow (Approve -> Ready for Pickup -> Picked Up) #}
+    {% if reserved_allocations %}
+    <div class="rounded-2xl border border-emerald-300 bg-emerald-50/80 p-4 sm:p-5 shadow-sm">
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="inline-flex items-center rounded-full bg-emerald-600 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">Ready for Pickup</span>
+            <h2 class="text-sm font-bold text-emerald-950 sm:text-base">{{ reserved_allocations|length }} bag{{ reserved_allocations|length|pluralize }} reserved</h2>
+          </div>
+          <p class="mt-1 text-xs text-emerald-800">
+            {% if is_staff_view %}
+              Reserved bag(s): {% for a in reserved_allocations %}<strong>{{ a.bag.bag_code }}</strong>{% if not forloop.last %}, {% endif %}{% endfor %}. Mark picked up when handed over to deduct from inventory.
+            {% else %}
+              Your blood request is approved and ready for pickup at the blood bank counter ({% for a in reserved_allocations %}<strong>{{ a.bag.bag_code }}</strong>{% if not forloop.last %}, {% endif %}{% endfor %}).
+            {% endif %}
+          </p>
+        </div>
+        {% if is_staff_view %}
+        <form method="post" action="{% url 'requests:action' r.pk %}"
+              {% if layout %}hx-post="{% url 'requests:action' r.pk %}" hx-target="#modal-root" hx-swap="innerHTML" hx-trigger="bb:form-submit"{% endif %}
+              x-data="{ confirmOpen: false }" @submit.prevent="confirmOpen = true" class="shrink-0">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="issue_all">
+          <input type="hidden" name="confirm" value="ISSUE">
+          <button type="submit" class="w-full rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 sm:w-auto">
+            Mark Picked Up (Deduct Inventory)
+          </button>
+          {% include "components/confirmation.html" with confirm_title="Confirm pickup & deduct inventory?" confirm_text="All reserved bag(s) on this request will move to ISSUED and be deducted from blood bank stock." confirm_button="Confirm Pickup" %}
+        </form>
+        {% endif %}
+      </div>
+    </div>
+    {% elif r.status == "FULFILLED" %}
+    <div class="rounded-2xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-sm text-emerald-900">
+      <strong>Picked up &amp; fulfilled</strong> &mdash; {{ r.total_fulfilled }} / {{ r.total_quantity }} unit(s) issued and deducted from inventory.
+    </div>
+    {% elif is_staff_view and not r.is_walk_in and r.status == "SUBMITTED" or is_staff_view and not r.is_walk_in and r.status == "UNDER_REVIEW" %}
+    <div class="rounded-2xl border border-sky-200 bg-sky-50/70 p-4 sm:p-5 shadow-sm">
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <span class="inline-flex items-center rounded-full bg-sky-600 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">Pending Approval</span>
+          <p class="mt-1 text-xs text-sky-900 sm:text-sm">Approve this request to automatically reserve available stock for pickup.</p>
+        </div>
+        <form method="post" action="{% url 'requests:action' r.pk %}"
+              {% if layout %}hx-post="{% url 'requests:action' r.pk %}" hx-target="#modal-root" hx-swap="innerHTML" hx-trigger="bb:form-submit"{% endif %}
+              x-data="{ confirmOpen: false }" @submit.prevent="confirmOpen = true" class="shrink-0">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="approve">
+          <input type="hidden" name="auto_reserve" value="1">
+          <button type="submit" class="w-full rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 sm:w-auto">
+            Approve &amp; Ready for Pickup
+          </button>
+          {% include "components/confirmation.html" with confirm_title="Approve blood request?" confirm_text="This approves the request and reserves available compatible bags for pickup. Inventory is deducted once marked picked up." confirm_button="Confirm Approval" %}
+        </form>
+      </div>
+    </div>
+    {% endif %}
+
     <div class="bg-white rounded-2xl border border-ink-200 shadow-sm">
       <div class="px-5 py-4 border-b border-ink-100 flex items-center justify-between">
         <h2 class="font-semibold text-ink-900">Requested Items</h2>
@@ -161,12 +219,12 @@
     </div>
 
     {% if is_staff_view and compat_report %}
-    <div class="bg-white rounded-2xl border border-ink-200 shadow-sm">
-      <div class="px-5 py-4 border-b border-ink-100">
-        <h2 class="font-semibold text-ink-900">Compatibility Report</h2>
-        <p class="text-xs text-ink-500 mt-0.5">Evaluated against the configured compatibility rule set. Suggestions only — final release is an authorized staff decision.</p>
-      </div>
-      <div class="divide-y divide-ink-100">
+    <details class="bg-white rounded-2xl border border-ink-200 shadow-sm overflow-hidden">
+      <summary class="flex cursor-pointer select-none items-center justify-between px-5 py-3.5 text-sm font-semibold text-ink-900 hover:text-brand-600">
+        <span>Compatibility Report</span>
+        <span class="text-xs font-normal text-ink-400">Expand &darr;</span>
+      </summary>
+      <div class="divide-y divide-ink-100 border-t border-ink-100">
         {% for entry in compat_report %}
         <div class="px-5 py-4">
           <div class="flex items-center justify-between gap-2 flex-wrap">
@@ -180,7 +238,7 @@
             {% endif %}
           </div>
           {% if not entry.rules_configured %}
-            <p class="text-xs text-brand-700 mt-2">Compatibility cannot be determined — configure and approve rules under Settings → Blood Bank (institutional validation required). Nothing is assumed compatible.</p>
+            <p class="text-xs text-brand-700 mt-2">Configure and approve rules under <a href="{% url 'settings_app:blood_bank' %}" class="underline font-semibold">Settings → Blood Bank</a>.</p>
           {% elif entry.bags %}
             <ul class="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
               {% for bag in entry.bags %}
@@ -196,7 +254,7 @@
         </div>
         {% endfor %}
       </div>
-    </div>
+    </details>
     {% endif %}
 
     {% if is_staff_view and r.is_emergency and donor_pool is not None %}
@@ -249,14 +307,11 @@
   <div class="space-y-4">
     {% if is_staff_view %}
     <div class="bg-white rounded-2xl border border-ink-200 shadow-sm">
-      <div class="px-5 py-4 border-b border-ink-100"><h2 class="font-semibold text-ink-900">Workflow Actions</h2></div>
-      <div class="p-5 space-y-3">
+      <div class="px-5 py-3.5 border-b border-ink-100"><h2 class="font-semibold text-ink-900 text-sm">Actions</h2></div>
+      <div class="p-4 space-y-3">
         {% if r.is_walk_in %}
         <p class="text-xs text-ink-500 bg-ink-50 rounded-xl px-3 py-2">
-          Walk-in = direct clinic request, validated at the counter by
-          <span class="font-semibold text-ink-700">{{ r.approved_by.get_username|default:"staff" }}</span>.
-          There is no approval or rejection step — reserve compatible bags below, or cancel the record
-          if the counter cannot proceed.
+          Walk-in counter request, validated at the counter by <span class="font-semibold text-ink-700">{{ r.approved_by.get_username|default:"staff" }}</span>. Reserve bags in Requested Items and mark picked up when handed over.
         </p>
         {% endif %}
         {% if r.status == "DRAFT" %}
@@ -265,51 +320,43 @@
           <button class="w-full rounded-xl bg-ink-900 text-white text-sm font-semibold px-4 py-2 hover:bg-ink-800">{% if r.is_walk_in %}Validate At Counter{% else %}Submit Request{% endif %}</button>
         </form>
         {% endif %}
-        {% if r.status == "SUBMITTED" and not r.is_walk_in %}
-        <form method="post" action="{% url 'requests:action' r.pk %}" {% if layout %}hx-post="{% url 'requests:action' r.pk %}" hx-target="#modal-root" hx-swap="innerHTML"{% endif %}>
-          {% csrf_token %}<input type="hidden" name="action" value="review">
-          <button class="w-full rounded-xl bg-sky-600 text-white text-sm font-semibold px-4 py-2 hover:bg-sky-700">Start Review</button>
-        </form>
-        {% endif %}
         {% if r.status == "SUBMITTED" and not r.is_walk_in or r.status == "UNDER_REVIEW" and not r.is_walk_in %}
-        <form method="post" action="{% url 'requests:action' r.pk %}"
-                {% if layout %}hx-post="{% url 'requests:action' r.pk %}" hx-target="#modal-root" hx-swap="innerHTML" hx-trigger="bb:form-submit"{% endif %} x-data="{ confirmOpen: false }" @submit.prevent="confirmOpen = true">
-          {% csrf_token %}<input type="hidden" name="action" value="approve">
-          <button class="w-full rounded-xl bg-emerald-600 text-white text-sm font-semibold px-4 py-2 hover:bg-emerald-700">Approve Request…</button>
-          {% include "components/confirmation.html" with confirm_title="Approve blood request?" confirm_text="Approval allows reserving compatible bags. It does not issue blood — issuing is a separate authorized step." confirm_button="Confirm Approval" %}
-        </form>
-        <form method="post" action="{% url 'requests:action' r.pk %}" {% if layout %}hx-post="{% url 'requests:action' r.pk %}" hx-target="#modal-root" hx-swap="innerHTML"{% endif %} class="space-y-2">
-          {% csrf_token %}<input type="hidden" name="action" value="reject">
-          <label class="block text-sm font-medium text-ink-700">Reject (reason required)</label>
-          {{ reject_form.reason }}
-          <button class="w-full rounded-xl border border-brand-300 bg-brand-50 text-brand-700 text-sm font-semibold px-4 py-2 hover:bg-brand-100">Reject Request</button>
-        </form>
-        {% endif %}
-        {% if r.is_emergency and r.status != "FULFILLED" and r.status != "REJECTED" and r.status != "CANCELLED" %}
-        <p class="text-xs text-ink-500">Emergency notifications are sent from the donor pool panel.</p>
+        <details class="rounded-xl border border-ink-200 p-3">
+          <summary class="cursor-pointer select-none text-xs font-semibold text-brand-700">Reject Request</summary>
+          <form method="post" action="{% url 'requests:action' r.pk %}" {% if layout %}hx-post="{% url 'requests:action' r.pk %}" hx-target="#modal-root" hx-swap="innerHTML"{% endif %} class="mt-2 space-y-2">
+            {% csrf_token %}<input type="hidden" name="action" value="reject">
+            {{ reject_form.reason }}
+            <button class="w-full rounded-xl border border-brand-300 bg-brand-50 text-brand-700 text-xs font-semibold px-3 py-2 hover:bg-brand-100">Confirm Reject</button>
+          </form>
+        </details>
         {% endif %}
         {% if r.status != "FULFILLED" and r.status != "REJECTED" and r.status != "CANCELLED" and r.status != "EXPIRED" %}
-        <form method="post" action="{% url 'requests:action' r.pk %}" {% if layout %}hx-post="{% url 'requests:action' r.pk %}" hx-target="#modal-root" hx-swap="innerHTML"{% endif %} class="space-y-2 pt-2 border-t border-ink-100">
-          {% csrf_token %}<input type="hidden" name="action" value="cancel">
-          <label class="block text-sm font-medium text-ink-700">Cancel (reason)</label>
-          <input type="text" name="reason" maxlength="255" class="w-full rounded-xl border border-ink-300 px-3 py-2 text-sm focus:border-brand-500 focus:ring-brand-500">
-          <button class="w-full rounded-xl border border-ink-200 text-ink-600 text-sm font-semibold px-4 py-2 hover:bg-ink-50">Cancel Request</button>
-        </form>
+        <details class="rounded-xl border border-ink-200 p-3">
+          <summary class="cursor-pointer select-none text-xs font-semibold text-ink-600">Cancel Request</summary>
+          <form method="post" action="{% url 'requests:action' r.pk %}" {% if layout %}hx-post="{% url 'requests:action' r.pk %}" hx-target="#modal-root" hx-swap="innerHTML"{% endif %} class="mt-2 space-y-2">
+            {% csrf_token %}<input type="hidden" name="action" value="cancel">
+            <input type="text" name="reason" maxlength="255" placeholder="Reason (optional)" class="w-full rounded-xl border border-ink-300 px-3 py-1.5 text-xs focus:border-brand-500 focus:ring-brand-500">
+            <button class="w-full rounded-xl border border-ink-200 text-ink-600 text-xs font-semibold px-3 py-2 hover:bg-ink-50">Confirm Cancel</button>
+          </form>
+        </details>
         {% endif %}
       </div>
     </div>
 
     {% if r.status == "APPROVED" or r.status == "PARTIALLY_FULFILLED" or r.status == "UNDER_REVIEW" or r.status == "SUBMITTED" %}
-    <div class="bg-white rounded-2xl border border-ink-200 shadow-sm">
-      <div class="px-5 py-4 border-b border-ink-100"><h2 class="font-semibold text-ink-900">Add Item</h2></div>
-      <form method="post" action="{% url 'requests:action' r.pk %}" {% if layout %}hx-post="{% url 'requests:action' r.pk %}" hx-target="#modal-root" hx-swap="innerHTML"{% endif %} class="p-5 space-y-3">
+    <details class="bg-white rounded-2xl border border-ink-200 shadow-sm overflow-hidden">
+      <summary class="flex cursor-pointer select-none items-center justify-between px-5 py-3.5 text-sm font-semibold text-ink-900 hover:text-brand-600">
+        <span>Add Item</span>
+        <span class="text-xs font-normal text-ink-400">+</span>
+      </summary>
+      <form method="post" action="{% url 'requests:action' r.pk %}" {% if layout %}hx-post="{% url 'requests:action' r.pk %}" hx-target="#modal-root" hx-swap="innerHTML"{% endif %} class="border-t border-ink-100 p-4 space-y-3">
         {% csrf_token %}<input type="hidden" name="action" value="add_item">
         {% include "components/field.html" with field=item_form.blood_type %}
         {% include "components/field.html" with field=item_form.component %}
         {% include "components/field.html" with field=item_form.quantity %}
         <button class="w-full rounded-xl bg-ink-900 text-white text-sm font-semibold px-4 py-2 hover:bg-ink-800">Add Item</button>
       </form>
-    </div>
+    </details>
     {% endif %}
     {% endif %}
 

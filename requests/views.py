@@ -267,10 +267,15 @@ class RequestDetailView(View):
         blood_request = _get_request_or_403(request.user, pk)
         is_staff = request.user.role in ("ADMIN", "STAFF")
         items = blood_request.items.select_related("blood_type", "component")
+        allocations = list(
+            blood_request.allocations.select_related("bag", "item", "allocated_by", "issued_by")
+        )
+        reserved_allocations = [a for a in allocations if a.status == Allocation.Status.RESERVED]
         ctx = {
             "blood_request": blood_request,
             "items": items,
-            "allocations": blood_request.allocations.select_related("bag", "item", "allocated_by", "issued_by"),
+            "allocations": allocations,
+            "reserved_allocations": reserved_allocations,
             "notifications": blood_request.notifications.order_by("-created_at")[:10] if is_staff else [],
             "is_staff_view": is_staff,
         }
@@ -307,7 +312,22 @@ class RequestActionView(StaffRequiredMixin, View):
                 messages.success(request, "Review started.")
             elif action == "approve":
                 BloodRequestService.approve(blood_request, actor=request.user, request=request)
-                messages.success(request, "Request approved. You can now allocate compatible bags.")
+                if request.POST.get("auto_reserve") == "1":
+                    reserved = BloodRequestService.auto_reserve_available(
+                        blood_request, actor=request.user, request=request
+                    )
+                    if reserved:
+                        messages.success(
+                            request,
+                            f"Request approved and {len(reserved)} bag(s) reserved — ready for pickup.",
+                        )
+                    else:
+                        messages.success(
+                            request,
+                            "Request approved. No compatible bags are available to reserve yet.",
+                        )
+                else:
+                    messages.success(request, "Request approved. You can now allocate compatible bags.")
             elif action == "reject":
                 reason = request.POST.get("reason", "")
                 BloodRequestService.reject(blood_request, reason=reason, actor=request.user, request=request)
@@ -363,6 +383,17 @@ class RequestActionView(StaffRequiredMixin, View):
                     BloodRequestService.issue_allocation(allocation, actor=request.user, request=request)
                     messages.success(request, f"Bag {allocation.bag.bag_code} issued against "
                                               f"{blood_request.request_code}.")
+            elif action == "issue_all":
+                if request.POST.get("confirm") != "ISSUE":
+                    messages.error(request, "Pickup confirmation is required.")
+                else:
+                    issued = BloodRequestService.issue_all_reserved(
+                        blood_request, actor=request.user, request=request
+                    )
+                    messages.success(
+                        request,
+                        f"Marked picked up — {len(issued)} bag(s) issued and deducted from inventory.",
+                    )
             elif action == "emergency_notify":
                 sent, failed = BloodRequestService.trigger_emergency_notification(
                     blood_request, actor=request.user, request=request,
