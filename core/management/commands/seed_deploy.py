@@ -7,7 +7,7 @@ from django.core.management.base import BaseCommand
 from django.db import transaction
 
 from audit.services import log
-from inventory.models import BloodComponent, BloodType
+from inventory.models import BloodComponent, BloodType, TestType
 from notifications.defaults import seed_sms_templates
 
 DEFAULT_COMPONENTS = [
@@ -16,6 +16,13 @@ DEFAULT_COMPONENTS = [
     ("Platelets", "plt", 5),
     ("Fresh Frozen Plasma", "ffp", 365),
     ("Cryoprecipitate", "cryo", 365),
+]
+# Seeded with is_required=False so release stays fail-safe until an admin
+# explicitly marks institutional required tests in Settings -> Blood Bank.
+DEFAULT_TEST_TYPES = [
+    ("ABO Grouping", "GROUPING"),
+    ("Rh Typing", "RH"),
+    ("Infectious Disease Screening", "INFECTIOUS"),
 ]
 PLACEHOLDER_NOTE = "Default placeholder — requires institutional validation/approval."
 
@@ -48,6 +55,17 @@ class Command(BaseCommand):
                 log(action="COMPONENT_CONFIGURED", module="settings", obj=component)
                 created_components += 1
         self.stdout.write(f"Created {created_components} blood component(s).")
+
+        created_tests = 0
+        for name, category in DEFAULT_TEST_TYPES:
+            test_type, created = TestType.objects.get_or_create(
+                name=name,
+                defaults={"category": category, "is_required": False, "is_active": True},
+            )
+            if created:
+                log(action="TEST_TYPE_CONFIGURED", module="settings", obj=test_type)
+                created_tests += 1
+        self.stdout.write(f"Created {created_tests} screening test type(s).")
 
         self.stdout.write(f"Created {seed_sms_templates()} SMS notification template(s).")
 

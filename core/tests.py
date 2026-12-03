@@ -353,13 +353,16 @@ class SeedDeployTests(TestCase):
         from django.core.management import call_command
 
         from donations.forms import CollectionForm
-        from inventory.models import BloodComponent
+        from inventory.models import BloodComponent, TestType
 
         with patch.dict("os.environ", {"DEPLOY_ADMIN_PASSWORD": "", "DEPLOY_STAFF_PASSWORD": ""}):
             call_command("seed_deploy")
             call_command("seed_deploy")  # idempotent
 
         self.assertEqual(BloodComponent.objects.count(), 5)
+        self.assertEqual(TestType.objects.count(), 3)
+        self.assertFalse(TestType.objects.filter(is_required=True).exists())
+        self.assertEqual(TestType.objects.filter(is_active=True).count(), 3)
         form = CollectionForm()
         component_codes = set(form.fields["component"].queryset.values_list("code", flat=True))
         self.assertEqual(component_codes, {"wb", "prbc"})

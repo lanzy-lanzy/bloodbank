@@ -174,15 +174,18 @@
     </div>
     <form method="post" action="{% url 'settings_app:test_type_create' %}" hx-post="{% url 'settings_app:test_type_create' %}" hx-target="#modal-root" hx-swap="innerHTML" class="px-5 py-4 border-t border-ink-100 bg-ink-50/50 space-y-3">
       {% csrf_token %}
-      <div class="grid grid-cols-2 gap-3">
+      <input type="hidden" name="is_active" value="on">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {% include "components/field.html" with field=test_type_form.name %}
         {% include "components/field.html" with field=test_type_form.category %}
       </div>
-      <label class="flex items-center gap-2 text-sm text-ink-600">
-        <input type="checkbox" name="is_required" value="on" class="rounded border-ink-300 text-brand-600 h-4 w-4">
-        Required before bag release
-      </label>
-      <button type="submit" class="rounded-xl bg-brand-600 text-white text-sm font-semibold px-4 py-2 hover:bg-brand-700">+ Add test type</button>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <label class="flex items-center gap-2 text-sm text-ink-600">
+          <input type="checkbox" name="is_required" value="on" checked class="rounded border-ink-300 text-brand-600 h-4 w-4">
+          Required before release
+        </label>
+        <button type="submit" class="rounded-xl bg-brand-600 text-white text-sm font-semibold px-4 py-2 hover:bg-brand-700">+ Add test</button>
+      </div>
     </form>
   </section>
 

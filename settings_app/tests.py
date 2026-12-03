@@ -94,6 +94,17 @@ class SettingsAccessTests(TestCase):
         form_after = CollectionForm()
         self.assertNotIn("Fridge A - Top", {v for v, _ in form_after.fields["storage_position"].choices})
 
+        # Add a screening test type without is_active in POST -> active by default
+        from inventory.models import TestType
+        resp = self.client.post(
+            reverse("settings_app:test_type_create"),
+            {"name": "HIV 1/2", "category": "INFECTIOUS", "is_required": "on"},
+        )
+        self.assertEqual(resp.status_code, 302)
+        tt = TestType.objects.get(name="HIV 1/2")
+        self.assertTrue(tt.is_active)
+        self.assertTrue(tt.is_required)
+
     def test_staff_blocked_from_storage_position_mutations(self):
         self.client.login(username="set-staff", password="Test12345!")
         for name in ("settings_app:storage_position_add", "settings_app:storage_position_remove"):

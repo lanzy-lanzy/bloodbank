@@ -215,7 +215,10 @@ class StoragePositionRemoveView(AdminRequiredMixin, View):
 class TestTypeManageView(AdminRequiredMixin, View):
     def post(self, request, pk=None):
         instance = get_object_or_404(TestType, pk=pk) if pk else None
-        form = TestTypeForm(request.POST, instance=instance)
+        post_data = request.POST.copy()
+        if instance is None and "is_active" not in post_data:
+            post_data["is_active"] = "on"
+        form = TestTypeForm(post_data, instance=instance)
         if form.is_valid():
             obj = form.save()
             audit.log(request, action="TEST_TYPE_CONFIGURED", module="settings", obj=obj,
