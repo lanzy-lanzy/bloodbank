@@ -199,18 +199,25 @@ body:has(.bb-dialog[open]) { overflow: hidden; }
   inset: 0;
   margin: auto;
   padding: 0;
-  width: calc(100% - 2rem);
-  max-height: calc(100dvh - 2rem);
+  width: calc(100% - 1rem);
+  max-height: calc(100dvh - 1rem);
   overflow: auto;
   overscroll-behavior: contain;
   border: 1px solid var(--color-ink-200);
   border-top: 3px solid var(--color-brand-600);
-  border-radius: 0.75rem;
+  border-radius: 1rem;
   background: var(--color-ink-50);
   color: var(--color-ink-900);
   box-shadow:
-    0 28px 64px -16px rgb(9 14 26 / 0.42),
-    0 4px 16px -4px rgb(9 14 26 / 0.16);
+    0 24px 56px -14px rgb(9 14 26 / 0.36),
+    0 4px 16px -4px rgb(9 14 26 / 0.14);
+}
+
+@media (min-width: 640px) {
+  .bb-dialog {
+    width: calc(100% - 2rem);
+    max-height: calc(100dvh - 2rem);
+  }
 }
 
 .bb-dialog[open] {
@@ -287,8 +294,15 @@ body:has(.bb-dialog[open]) { overflow: hidden; }
 .bb-dialog-actions button { min-height: 2.35rem; }
 /* The panel body is a light surface so the templates' own white cards render
    identically inside a modal as they do on the full page. */
-.modal-body { background: var(--color-ink-50); border-radius: 0 0 0.75rem 0.75rem; padding: 1.25rem 1.5rem; }
-.modal-body > div.max-w-3xl.mx-auto { max-width: none; margin: 0; }
+.modal-body {
+  background: var(--color-ink-50);
+  border-radius: 0 0 1rem 1rem;
+  padding: clamp(0.875rem, 3vw, 1.5rem);
+}
+.modal-body > div:is(.max-w-xl, .max-w-2xl, .max-w-3xl).mx-auto {
+  max-width: none;
+  margin: 0;
+}
 
 @media (prefers-reduced-motion: reduce) {
   .bb-dialog[open] { animation: none; }

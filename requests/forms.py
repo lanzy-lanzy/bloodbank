@@ -23,6 +23,8 @@ class BloodRequestForm(StyledModelForm):
                   "supporting_document", "channel", "walk_in_contact", "walk_in_phone"]
         widgets = {
             "required_by": forms.DateTimeInput(attrs={"type": "datetime-local"}),
+            "patient_reference": forms.TextInput(attrs={"placeholder": "e.g. Ward 3 / Case #104"}),
+            "clinical_indication": forms.Textarea(attrs={"rows": 2, "placeholder": "Brief reason or diagnosis (optional)"}),
         }
 
     def __init__(self, *args, staff=False, **kwargs):
@@ -31,7 +33,7 @@ class BloodRequestForm(StyledModelForm):
         self.staff = staff
         self.fields["blood_type"].queryset = BloodType.objects.filter(is_active=True)
         self.fields["component"].queryset = BloodComponent.blood_only_active()
-        self.fields["supporting_document"].help_text = "PDF or image, max size per system policy."
+        self.fields["supporting_document"].help_text = "PDF or image (optional)."
         if not staff:
             for name in ("channel", "walk_in_contact", "walk_in_phone"):
                 self.fields.pop(name, None)
