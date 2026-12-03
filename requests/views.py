@@ -291,7 +291,7 @@ class RequestDetailView(View):
             if blood_request.is_emergency:
                 pool, shortage = BloodRequestService.emergency_donor_pool(blood_request, limit=25)
                 ctx["donor_pool"], ctx["pool_shortage"] = pool, shortage
-        ctx["modal_maxw"] = "max-w-5xl"
+        ctx["modal_maxw"] = "max-w-5xl" if is_staff else "max-w-3xl"
         return render_any(request, self.template_name, ctx,
                           modal_title=f"Request {blood_request.request_code}")
 

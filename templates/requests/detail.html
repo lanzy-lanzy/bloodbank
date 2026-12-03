@@ -27,15 +27,13 @@
     {% if r.rejection_reason %}<p class="text-sm text-brand-700 mt-1 bg-brand-50 rounded-xl px-3 py-2 inline-block">Rejected: {{ r.rejection_reason }}</p>{% endif %}
     {% if r.supporting_document %}<p class="text-sm mt-1"><a class="text-brand-600 hover:text-brand-700 font-medium" href="{{ r.supporting_document.url }}">Supporting document ↗</a></p>{% endif %}
   </div>
-  {% if layout %}
-  <button type="button" @click="bbCloseModal()" class="text-sm font-medium text-brand-600 hover:text-brand-700">Close</button>
-  {% else %}
+  {% if not layout %}
   <a href="{% url 'requests:list' %}" class="text-sm font-medium text-brand-600 hover:text-brand-700">← All requests</a>
   {% endif %}
 </div>
 
-<div class="grid grid-cols-1 xl:grid-cols-3 gap-4">
-  <div class="xl:col-span-2 space-y-4">
+<div class="{% if is_staff_view %}grid grid-cols-1 xl:grid-cols-3 gap-4{% else %}space-y-4{% endif %}">
+  <div class="{% if is_staff_view %}xl:col-span-2 {% endif %}space-y-4">
 
     {# Primary status action banner: clear 2-step flow (Approve -> Ready for Pickup -> Picked Up) #}
     {% if reserved_allocations %}
@@ -151,7 +149,7 @@
     </div>
 
     <div class="bg-white rounded-2xl border border-ink-200 shadow-sm">
-      <div class="px-5 py-4 border-b border-ink-100"><h2 class="font-semibold text-ink-900">Allocations / Issue</h2></div>
+      <div class="px-5 py-4 border-b border-ink-100"><h2 class="font-semibold text-ink-900">{% if is_staff_view %}Allocations / Issue{% else %}Assigned Blood Bags{% endif %}</h2></div>
       <div class="overflow-x-auto">
         <table class="min-w-full text-sm">
           <thead><tr>
@@ -159,18 +157,19 @@
             <th class="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-ink-500 bg-ink-50">Item</th>
             <th class="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-ink-500 bg-ink-50">Status</th>
             <th class="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-ink-500 bg-ink-50">By / When</th>
-            <th class="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-ink-500 bg-ink-50">Actions</th>
+            {% if is_staff_view or r.status == "PARTIALLY_FULFILLED" or r.status == "FULFILLED" %}<th class="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-ink-500 bg-ink-50">Actions</th>{% endif %}
           </tr></thead>
           <tbody>
             {% for a in allocations %}
             <tr class="border-t border-ink-100">
               <td class="px-4 py-3">
-                {% if is_staff_view %}<a class="font-semibold text-ink-900 hover:text-brand-600" href="{% url 'inventory:bag_detail' a.bag.pk %}">{{ a.bag.bag_code }}</a>{% else %}{{ a.bag.bag_code }}{% endif %}
+                {% if is_staff_view %}<a class="font-semibold text-ink-900 hover:text-brand-600" href="{% url 'inventory:bag_detail' a.bag.pk %}">{{ a.bag.bag_code }}</a>{% else %}<span class="font-semibold text-ink-900">{{ a.bag.bag_code }}</span>{% endif %}
                 <span class="block text-[11px] text-ink-400">{{ a.bag.blood_type.code }} · deferred {{ a.bag.expires_at|date:"Y-m-d" }}</span>
               </td>
               <td class="px-4 py-3 text-ink-600">{{ a.item.blood_type.code }} {{ a.item.component.code|upper }}</td>
               <td class="px-4 py-3">{% include "components/status_badge.html" with status=a.status %}</td>
               <td class="px-4 py-3 text-xs text-ink-500">{{ a.allocated_by.get_username|default:"—" }} · {{ a.allocated_at|date:"Y-m-d H:i" }}{% if a.issued_at %}<span class="block">issued {{ a.issued_by.get_username }} · {{ a.issued_at|date:"Y-m-d H:i" }}</span>{% endif %}</td>
+              {% if is_staff_view or r.status == "PARTIALLY_FULFILLED" or r.status == "FULFILLED" %}
               <td class="px-4 py-3">
                 <div class="flex flex-wrap gap-1.5">
                   {% if is_staff_view and a.status == "RESERVED" %}
@@ -209,9 +208,10 @@
                   {% if a.status == "CANCELLED" or a.status == "RETURNED" or a.status == "TRANSFUSED" %}<span class="text-xs text-ink-400">closed</span>{% endif %}
                 </div>
               </td>
+              {% endif %}
             </tr>
             {% empty %}
-            <tr><td colspan="5" class="px-4 py-6 text-center text-sm text-ink-500">No bags allocated yet.</td></tr>
+            <tr><td colspan="{% if is_staff_view or r.status == 'PARTIALLY_FULFILLED' or r.status == 'FULFILLED' %}5{% else %}4{% endif %}" class="px-4 py-6 text-center text-sm text-ink-500">No bags allocated yet.</td></tr>
             {% endfor %}
           </tbody>
         </table>
@@ -304,8 +304,8 @@
     {% endif %}
   </div>
 
+  {% if is_staff_view %}
   <div class="space-y-4">
-    {% if is_staff_view %}
     <div class="bg-white rounded-2xl border border-ink-200 shadow-sm">
       <div class="px-5 py-3.5 border-b border-ink-100"><h2 class="font-semibold text-ink-900 text-sm">Actions</h2></div>
       <div class="p-4 space-y-3">
@@ -358,9 +358,7 @@
       </form>
     </details>
     {% endif %}
-    {% endif %}
-
-    {% if is_staff_view and notifications %}
+    {% if notifications %}
     <div class="bg-white rounded-2xl border border-ink-200 shadow-sm">
       <div class="px-5 py-4 border-b border-ink-100"><h2 class="font-semibold text-ink-900">Recent Notifications</h2></div>
       <ul class="divide-y divide-ink-100 max-h-72 overflow-y-auto">
@@ -378,6 +376,7 @@
     </div>
     {% endif %}
   </div>
+  {% endif %}
 </div>
 {% endwith %}
 {% endblock %}
