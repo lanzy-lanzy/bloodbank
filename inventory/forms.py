@@ -2,26 +2,12 @@ from django import forms
 
 from core.forms import StyledFormMixin, StyledModelForm
 from inventory.models import BloodBag, TestResult, TestType
-
-DEFAULT_STORAGE_POSITIONS = [
-    "Shelf 1",
-    "Shelf 2",
-    "Shelf 3",
-    "Shelf 4",
-    "Shelf 5",
-    "Rack A",
-    "Rack B",
-    "Rack C",
-    "Quarantine Tray 1",
-    "Quarantine Tray 2",
-    "Freezer Shelf 1",
-    "Freezer Shelf 2",
-]
+from settings_app.services import get_storage_positions
 
 
 def storage_position_choices() -> list[tuple[str, str]]:
     """Dropdown choices for storage_position, preserving any existing DB values."""
-    values = list(DEFAULT_STORAGE_POSITIONS)
+    values = list(get_storage_positions())
     existing = (
         BloodBag.objects.exclude(storage_position="")
         .values_list("storage_position", flat=True)

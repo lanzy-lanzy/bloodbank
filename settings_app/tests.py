@@ -61,3 +61,41 @@ class SettingsAccessTests(TestCase):
         resp = self.client.get(reverse("settings_app:index"))
         self.assertEqual(resp.status_code, 302)
         self.assertIn("/accounts/login/", resp.url)
+
+    def test_admin_manages_components_and_storage_positions_simply(self):
+        from donations.forms import CollectionForm
+        from inventory.models import BloodComponent
+
+        self.client.login(username="set-admin2", password="Test12345!")
+
+        # Add component with just name + shelf life (no code required, active by default)
+        resp = self.client.post(
+            reverse("settings_app:component_create"),
+            {"name": "Washed Blood", "default_shelf_life_days": "1"},
+        )
+        self.assertEqual(resp.status_code, 302)
+        comp = BloodComponent.objects.get(name="Washed Blood")
+        self.assertTrue(comp.is_active)
+        self.assertEqual(comp.code, "washed-blood")
+
+        # Add and remove storage positions
+        self.client.post(
+            reverse("settings_app:storage_position_add"),
+            {"position": "Fridge A - Top"},
+        )
+        form = CollectionForm()
+        self.assertIn(comp, list(form.fields["component"].queryset))
+        self.assertIn("Fridge A - Top", {v for v, _ in form.fields["storage_position"].choices})
+
+        self.client.post(
+            reverse("settings_app:storage_position_remove"),
+            {"position": "Fridge A - Top"},
+        )
+        form_after = CollectionForm()
+        self.assertNotIn("Fridge A - Top", {v for v, _ in form_after.fields["storage_position"].choices})
+
+    def test_staff_blocked_from_storage_position_mutations(self):
+        self.client.login(username="set-staff", password="Test12345!")
+        for name in ("settings_app:storage_position_add", "settings_app:storage_position_remove"):
+            resp = self.client.post(reverse(name), {"position": "Shelf X"})
+            self.assertIn(resp.status_code, (403, 302), name)

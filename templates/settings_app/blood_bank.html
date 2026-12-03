@@ -54,6 +54,7 @@
     </div>
     <form method="post" action="{% url 'settings_app:blood_type_create' %}" hx-post="{% url 'settings_app:blood_type_create' %}" hx-target="#modal-root" hx-swap="innerHTML" class="px-5 py-4 border-t border-ink-100 bg-ink-50/50 flex flex-wrap items-end gap-3">
       {% csrf_token %}
+      <input type="hidden" name="is_active" value="on">
       <div class="flex-1 min-w-[90px]">{% include "components/field.html" with field=blood_type_form.abo %}</div>
       <div class="flex-1 min-w-[90px]">{% include "components/field.html" with field=blood_type_form.rh %}</div>
       <button type="submit" class="rounded-xl bg-brand-600 text-white text-sm font-semibold px-4 py-2 hover:bg-brand-700">+ Add type</button>
@@ -64,47 +65,74 @@
   <section class="bg-white rounded-2xl border border-ink-200 shadow-sm overflow-hidden">
     <div class="px-5 py-4 border-b border-ink-100 flex items-center justify-between">
       <h2 class="font-bold text-ink-900 text-sm">Blood Components</h2>
-      <span class="text-xs text-ink-400">shelf life drives deferred</span>
+      <span class="text-xs text-ink-400">{{ components|length }} configured</span>
     </div>
-    <div class="p-5 space-y-2">
+    <div class="p-5 space-y-2 max-h-72 overflow-y-auto">
       {% for c in components %}
         <div x-data="{ edit: false }">
           <div class="flex items-center justify-between gap-2 border border-ink-100 rounded-xl px-3 py-2">
             <div class="min-w-0">
               <span class="font-semibold text-ink-900 text-sm">{{ c.name }}</span>
-              <span class="font-mono text-xs text-ink-400 ml-1">{{ c.code }}</span>
               <span class="block text-[11px] text-ink-500">Shelf life: {{ c.default_shelf_life_days }} days</span>
             </div>
             <div class="flex items-center gap-2 shrink-0">
-              {% if not c.is_active %}<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-ink-100 text-ink-500">Inactive</span>{% endif %}
+              {% if c.is_active %}<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">Active</span>
+              {% else %}<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-ink-100 text-ink-500">Inactive</span>{% endif %}
               <button @click="edit = !edit" class="text-xs font-medium text-ink-500 hover:text-brand-600" x-text="edit ? 'Close' : 'Edit'">Edit</button>
             </div>
           </div>
-          <form x-show="edit" x-cloak method="post" action="{% url 'settings_app:component_edit' pk=c.pk %}" hx-post="{% url 'settings_app:component_edit' pk=c.pk %}" hx-target="#modal-root" hx-swap="innerHTML" class="mt-1 grid grid-cols-2 gap-2 text-xs bg-ink-50 rounded-xl px-3 py-2">
+          <form x-show="edit" x-cloak method="post" action="{% url 'settings_app:component_edit' pk=c.pk %}" hx-post="{% url 'settings_app:component_edit' pk=c.pk %}" hx-target="#modal-root" hx-swap="innerHTML" class="mt-1 flex flex-wrap items-center gap-2 text-xs bg-ink-50 rounded-xl px-3 py-2">
             {% csrf_token %}
-            <input name="name" value="{{ c.name }}" class="rounded-lg border border-ink-300 px-2 py-1" required>
-            <input name="code" value="{{ c.code }}" class="rounded-lg border border-ink-300 px-2 py-1 font-mono" required>
-            <label class="flex flex-col gap-1 text-ink-500">Shelf life (days) — institutional value
-              <input type="number" name="default_shelf_life_days" value="{{ c.default_shelf_life_days }}" min="1" class="rounded-lg border border-ink-300 px-2 py-1" required></label>
-            <label class="flex flex-col gap-1 text-ink-500">Description
-              <input name="description" value="{{ c.description }}" class="rounded-lg border border-ink-300 px-2 py-1"></label>
-            <div class="col-span-2 flex items-center justify-between">
-              <label class="flex items-center gap-1 text-ink-600"><input type="checkbox" name="is_active" value="on" {% if c.is_active %}checked{% endif %} class="rounded border-ink-300 text-brand-600 h-3.5 w-3.5">Active</label>
-              <button type="submit" class="rounded-lg bg-ink-900 text-white px-3 py-1 font-semibold">Save</button>
-            </div>
+            <input name="name" value="{{ c.name }}" class="flex-1 min-w-[140px] rounded-lg border border-ink-300 px-2 py-1" required>
+            <input type="number" name="default_shelf_life_days" value="{{ c.default_shelf_life_days }}" min="1" class="w-24 rounded-lg border border-ink-300 px-2 py-1" title="Shelf life (days)" required>
+            <label class="flex items-center gap-1 text-ink-600"><input type="checkbox" name="is_active" value="on" {% if c.is_active %}checked{% endif %} class="rounded border-ink-300 text-brand-600 h-3.5 w-3.5">Active</label>
+            <button type="submit" class="rounded-lg bg-ink-900 text-white px-3 py-1 font-semibold">Save</button>
           </form>
         </div>
+      {% empty %}
+        <p class="text-xs text-ink-400">No components configured yet.</p>
       {% endfor %}
     </div>
-    <form method="post" action="{% url 'settings_app:component_create' %}" hx-post="{% url 'settings_app:component_create' %}" hx-target="#modal-root" hx-swap="innerHTML" class="px-5 py-4 border-t border-ink-100 bg-ink-50/50 space-y-3">
+    <form method="post" action="{% url 'settings_app:component_create' %}" hx-post="{% url 'settings_app:component_create' %}" hx-target="#modal-root" hx-swap="innerHTML" class="px-5 py-4 border-t border-ink-100 bg-ink-50/50 flex flex-wrap items-end gap-3">
       {% csrf_token %}
-      <div class="grid grid-cols-2 gap-3">
-        {% include "components/field.html" with field=component_form.name %}
-        {% include "components/field.html" with field=component_form.code %}
-        {% include "components/field.html" with field=component_form.default_shelf_life_days %}
-        {% include "components/field.html" with field=component_form.description %}
+      <input type="hidden" name="is_active" value="on">
+      <div class="flex-1 min-w-[160px]">
+        <label class="block text-xs font-semibold text-ink-600 mb-1">Component name</label>
+        <input name="name" placeholder="e.g. Whole Blood" required class="w-full rounded-xl border border-ink-300 bg-white px-3 py-2 text-sm">
+      </div>
+      <div class="w-32">
+        <label class="block text-xs font-semibold text-ink-600 mb-1">Shelf life (days)</label>
+        <input type="number" name="default_shelf_life_days" min="1" value="35" required class="w-full rounded-xl border border-ink-300 bg-white px-3 py-2 text-sm">
       </div>
       <button type="submit" class="rounded-xl bg-brand-600 text-white text-sm font-semibold px-4 py-2 hover:bg-brand-700">+ Add component</button>
+    </form>
+  </section>
+
+  {# ---------------- Storage positions ---------------- #}
+  <section class="bg-white rounded-2xl border border-ink-200 shadow-sm overflow-hidden">
+    <div class="px-5 py-4 border-b border-ink-100 flex items-center justify-between">
+      <h2 class="font-bold text-ink-900 text-sm">Storage Positions</h2>
+      <span class="text-xs text-ink-400">{{ storage_positions|length }} option{{ storage_positions|length|pluralize }}</span>
+    </div>
+    <div class="p-5 flex flex-wrap gap-2 max-h-72 overflow-y-auto">
+      {% for pos in storage_positions %}
+        <form method="post" action="{% url 'settings_app:storage_position_remove' %}" hx-post="{% url 'settings_app:storage_position_remove' %}" hx-target="#modal-root" hx-swap="innerHTML" class="inline-flex items-center gap-1.5 rounded-xl border border-ink-200 bg-ink-50 px-3 py-1.5 text-xs font-medium text-ink-700">
+          {% csrf_token %}
+          <input type="hidden" name="position" value="{{ pos }}">
+          <span>{{ pos }}</span>
+          <button type="submit" class="text-ink-400 hover:text-brand-600 font-bold" title="Remove {{ pos }}">&times;</button>
+        </form>
+      {% empty %}
+        <p class="text-xs text-ink-400">No storage positions configured yet.</p>
+      {% endfor %}
+    </div>
+    <form method="post" action="{% url 'settings_app:storage_position_add' %}" hx-post="{% url 'settings_app:storage_position_add' %}" hx-target="#modal-root" hx-swap="innerHTML" class="px-5 py-4 border-t border-ink-100 bg-ink-50/50 flex flex-wrap items-end gap-3">
+      {% csrf_token %}
+      <div class="flex-1 min-w-[180px]">
+        <label class="block text-xs font-semibold text-ink-600 mb-1">Storage position</label>
+        <input name="position" maxlength="60" placeholder="e.g. Shelf 1, Fridge A - Rack 2" required class="w-full rounded-xl border border-ink-300 bg-white px-3 py-2 text-sm">
+      </div>
+      <button type="submit" class="rounded-xl bg-brand-600 text-white text-sm font-semibold px-4 py-2 hover:bg-brand-700">+ Add position</button>
     </form>
   </section>
 

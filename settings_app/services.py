@@ -1,6 +1,22 @@
 """Accessors for SystemSetting with safe fallbacks."""
 from settings_app.models import SystemSetting
 
+STORAGE_POSITIONS_KEY = "storage_positions"
+DEFAULT_STORAGE_POSITIONS = [
+    "Shelf 1",
+    "Shelf 2",
+    "Shelf 3",
+    "Shelf 4",
+    "Shelf 5",
+    "Rack A",
+    "Rack B",
+    "Rack C",
+    "Quarantine Tray 1",
+    "Quarantine Tray 2",
+    "Freezer Shelf 1",
+    "Freezer Shelf 2",
+]
+
 
 def get_setting(key: str, default=None):
     setting = SystemSetting.objects.filter(key=key).first()
@@ -41,3 +57,32 @@ def set_setting(key: str, value, *, user=None, category="general", value_type="s
                   obj=setting, before={"value": before}, after={"value": setting.value},
                   description=f"Setting '{key}' changed from {before!r} to {setting.value!r}")
     return setting
+
+
+def get_storage_positions() -> list[str]:
+    """Return configured storage positions (one per line in SystemSetting)."""
+    setting = SystemSetting.objects.filter(key=STORAGE_POSITIONS_KEY).first()
+    if setting is None:
+        return list(DEFAULT_STORAGE_POSITIONS)
+    return [line.strip() for line in setting.value.splitlines() if line.strip()]
+
+
+def save_storage_positions(positions: list[str], *, user=None, audit_request=None) -> list[str]:
+    """Persist deduplicated storage position options in SystemSetting (audited)."""
+    cleaned: list[str] = []
+    seen: set[str] = set()
+    for item in positions:
+        val = item.strip()[:60]
+        if val and val.lower() not in seen:
+            seen.add(val.lower())
+            cleaned.append(val)
+    set_setting(
+        STORAGE_POSITIONS_KEY,
+        "\n".join(cleaned),
+        user=user,
+        category="inventory",
+        value_type="str",
+        description="Storage position dropdown options for blood bags.",
+        audit_request=audit_request,
+    )
+    return cleaned

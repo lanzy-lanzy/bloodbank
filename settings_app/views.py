@@ -8,6 +8,7 @@ from django.contrib import messages
 from django.db import IntegrityError
 from django.shortcuts import get_object_or_404, redirect, render, reverse
 from django.utils import timezone
+from django.utils.text import slugify
 from django.views import View
 
 from audit import services as audit
@@ -16,7 +17,7 @@ from core.mixins import AdminRequiredMixin
 from core.modals import modal_success
 from inventory.models import BloodComponent, BloodType, CompatibilityRule, TestType
 from settings_app.models import SystemSetting
-from settings_app.services import set_setting
+from settings_app.services import get_storage_positions, save_storage_positions, set_setting
 
 
 class SettingForm(StyledModelForm):
@@ -98,6 +99,29 @@ class ComponentForm(StyledModelForm):
         model = BloodComponent
         fields = ["name", "code", "default_shelf_life_days", "description", "is_active"]
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["code"].required = False
+        self.fields["description"].required = False
+
+    def clean_code(self):
+        code = (self.cleaned_data.get("code") or "").strip()
+        if code:
+            return code
+        if self.instance and self.instance.pk:
+            return self.instance.code
+        base = slugify(self.cleaned_data.get("name", ""))[:20] or "component"
+        candidate = base
+        idx = 2
+        qs = BloodComponent.objects.all()
+        if self.instance and self.instance.pk:
+            qs = qs.exclude(pk=self.instance.pk)
+        while qs.filter(code=candidate).exists():
+            suffix = f"-{idx}"
+            candidate = f"{base[:20 - len(suffix)]}{suffix}"
+            idx += 1
+        return candidate
+
 
 class TestTypeForm(StyledModelForm):
     class Meta:
@@ -118,6 +142,7 @@ class BloodBankConfigView(AdminRequiredMixin, View):
         return render(request, self.template_name, {
             "blood_types": BloodType.objects.all(),
             "components": BloodComponent.objects.all(),
+            "storage_positions": get_storage_positions(),
             "test_types": TestType.objects.all(),
             "rules": CompatibilityRule.objects.select_related(
                 "patient_type", "donor_type", "component", "approved_by").order_by(
@@ -146,7 +171,10 @@ class BloodTypeManageView(AdminRequiredMixin, View):
 class ComponentManageView(AdminRequiredMixin, View):
     def post(self, request, pk=None):
         instance = get_object_or_404(BloodComponent, pk=pk) if pk else None
-        form = ComponentForm(request.POST, instance=instance)
+        post_data = request.POST.copy()
+        if instance is None and "is_active" not in post_data:
+            post_data["is_active"] = "on"
+        form = ComponentForm(post_data, instance=instance)
         if form.is_valid():
             obj = form.save()
             audit.log(request, action="COMPONENT_CONFIGURED", module="settings", obj=obj,
@@ -156,6 +184,31 @@ class ComponentManageView(AdminRequiredMixin, View):
             for errors in form.errors.values():
                 for error in errors:
                     messages.error(request, error)
+        return modal_success(request, fallback_redirect=reverse("settings_app:blood_bank"))
+
+
+class StoragePositionAddView(AdminRequiredMixin, View):
+    def post(self, request):
+        position = request.POST.get("position", "").strip()[:60]
+        if not position:
+            messages.error(request, "Enter a storage position name.")
+            return modal_success(request, fallback_redirect=reverse("settings_app:blood_bank"))
+        positions = get_storage_positions()
+        if any(p.lower() == position.lower() for p in positions):
+            messages.info(request, f"Storage position '{position}' already exists.")
+        else:
+            positions.append(position)
+            save_storage_positions(positions, user=request.user, audit_request=request)
+            messages.success(request, f"Storage position '{position}' added.")
+        return modal_success(request, fallback_redirect=reverse("settings_app:blood_bank"))
+
+
+class StoragePositionRemoveView(AdminRequiredMixin, View):
+    def post(self, request):
+        position = request.POST.get("position", "").strip()
+        positions = [p for p in get_storage_positions() if p != position]
+        save_storage_positions(positions, user=request.user, audit_request=request)
+        messages.success(request, f"Storage position '{position}' removed.")
         return modal_success(request, fallback_redirect=reverse("settings_app:blood_bank"))
 
 
