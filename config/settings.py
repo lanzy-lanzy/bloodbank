@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 import dj_database_url
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 # Development targets the MySQL/MariaDB service bundled with XAMPP. Django's
@@ -107,16 +108,26 @@ ASGI_APPLICATION = "config.asgi.application"
 _DB_ENGINE = os.environ.get("DB_ENGINE", "mysql")
 _DB_CONN_MAX_AGE = int(os.environ.get("DB_CONN_MAX_AGE", "0"))
 
-if os.environ.get("DATABASE_URL"):
+_DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
+if (not DEBUG or os.environ.get("RAILWAY_ENVIRONMENT_ID")) and not _DATABASE_URL.startswith(
+    ("postgres://", "postgresql://")
+):
+    raise ImproperlyConfigured(
+        "Set DATABASE_URL to the persistent PostgreSQL database URI for this deployment."
+    )
+
+if _DATABASE_URL:
     DATABASES = {
-        "default": dj_database_url.config(
+        "default": dj_database_url.parse(
+            _DATABASE_URL,
             conn_max_age=_DB_CONN_MAX_AGE,
+            ssl_require=env_bool("DB_SSL_REQUIRE", False),
         )
     }
 elif _DB_ENGINE == "sqlite":
     DATABASES = {
-        "default": dj_database_url.config(
-            default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
+        "default": dj_database_url.parse(
+            f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
             conn_max_age=_DB_CONN_MAX_AGE,
         )
     }
@@ -195,7 +206,7 @@ if DEBUG or "test" in sys.argv:
     }
 
 MEDIA_URL = "media/"
-MEDIA_ROOT = BASE_DIR / "media"
+MEDIA_ROOT = Path(os.environ.get("MEDIA_ROOT", "").strip() or (BASE_DIR / "media"))
 
 # File upload constraints (bytes / extensions). Executables are rejected.
 MAX_UPLOAD_SIZE_MB = int(os.environ.get("MAX_UPLOAD_SIZE_MB", "10"))
@@ -241,8 +252,8 @@ else:
     X_FRAME_OPTIONS = "SAMEORIGIN"
 
 # --- Logging -------------------------------------------------------------------
-LOG_DIR = BASE_DIR / "logs"
-LOG_DIR.mkdir(exist_ok=True)
+LOG_DIR = Path(os.environ.get("LOG_DIR", "").strip() or (BASE_DIR / "logs"))
+LOG_DIR.mkdir(parents=True, exist_ok=True)
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
@@ -253,7 +264,7 @@ LOGGING = {
         "console": {"class": "logging.StreamHandler", "formatter": "verbose"},
         "file": {
             "class": "logging.FileHandler",
-            "filename": BASE_DIR / "logs" / "bloodbank.log",
+            "filename": LOG_DIR / "bloodbank.log",
             "formatter": "verbose",
         },
     },

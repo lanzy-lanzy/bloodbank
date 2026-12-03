@@ -1,7 +1,45 @@
 # Deployment
 
-Development runs on SQLite with defaults from `.env`. Production targets
+Development defaults to local MySQL/MariaDB and also supports SQLite. Production targets
 PostgreSQL behind Gunicorn/Uvicorn + a reverse proxy (HTTPS).
+
+## Keeping records across Railway redeploys
+
+In the Django service's **Variables** tab, set `DATABASE_URL` to
+`${{Postgres.DATABASE_URL}}`, substituting the name of your existing PostgreSQL
+service for `Postgres`. For an external PostgreSQL provider, use its full
+connection URI. Keep the same database and its persistent storage across releases.
+Railway deployments and deployments with `DEBUG=False` require a PostgreSQL URI.
+
+If existing records are in another database or in the running container's
+SQLite file, back them up **before redeploying**. Transfer them to the target
+database and verify record counts before switching traffic. Django's deploy
+migrations apply the schema to the selected database. Moving existing records
+between databases is a separate operation.
+
+## Seenode deployment
+
+1. **Web Service commands & port:**
+   - **Port:** `8000`
+   - **Build Command:**
+     ```bash
+     pip install -r requirements.txt && python manage.py collectstatic --noinput
+     ```
+   - **Start Command:**
+     ```bash
+     python manage.py migrate --noinput && python manage.py seed_deploy && python manage.py seed_deploy_users && gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 3
+     ```
+2. **Persistent storage:**
+   - **Database:** Attach your Seenode Managed PostgreSQL via `DATABASE_URL`.
+   - **Uploaded files:** Attach a Persistent Storage Volume to the web service
+     (for example, mount path `/data`) and set `MEDIA_ROOT=/data/media`.
+3. **Semaphore SMS & initial accounts:**
+   - Set `SMS_PROVIDER=semaphore`, `SMS_API_KEY`, `SMS_SENDER_NAME`, and
+     `SMS_API_URL=https://api.semaphore.co/api/v4/messages`.
+   - Set `DEPLOY_ADMIN_USERNAME`, `DEPLOY_ADMIN_PASSWORD`,
+     `DEPLOY_STAFF_USERNAME`, and `DEPLOY_STAFF_PASSWORD` so `seed_deploy` /
+     `seed_deploy_users` creates the initial `ADMIN` and `STAFF` accounts
+     idempotently on first boot.
 
 ## Checklist
 
@@ -30,8 +68,8 @@ PostgreSQL behind Gunicorn/Uvicorn + a reverse proxy (HTTPS).
    SMS_SENDER_NAME=                           # optional active sender name, blank uses account default
    ```
 
-   (`MEDIA_ROOT` is fixed at `<project>/media` in settings — place the whole
-   project on durable storage or patch settings before deployment.)
+   (`MEDIA_ROOT` defaults to `<project>/media` and can be overridden via the
+   `MEDIA_ROOT` environment variable to point at a mounted persistent volume.)
 
 3. **Static files.** WhiteNoise is wired in; run
    `python manage.py collectstatic` at deploy time.
