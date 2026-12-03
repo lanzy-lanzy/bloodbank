@@ -893,3 +893,30 @@ class StreamlinedPickupWorkflowTests(TestCase):
         self.client.force_login(requester)
         dropdown = self.client.get(reverse("notifications:inbox_dropdown"))
         self.assertContains(dropdown, "Ready for Pickup")
+
+    def test_cannot_approve_when_no_compatible_stock_available(self):
+        admin = make_user("nostock-admin", role="ADMIN")
+        org = make_org("NoStock Clinic")
+        requester = make_requester("nostock-req", org=org)
+        bt = make_blood_type("B", "NEG")
+        comp = make_component("prbc", "Packed Red Blood Cells")
+        make_compat_rule(bt, bt, comp)
+        # No AVAILABLE bags exist for B- PRBC
+
+        req = make_request(org, created_by=requester, status="SUBMITTED")
+        make_item(req, bt, comp, quantity=1)
+
+        self.client.force_login(admin)
+        page = self.client.get(reverse("requests:detail", kwargs={"pk": req.pk}))
+        self.assertContains(page, "Cannot Approve")
+        self.assertNotContains(page, "Approve &amp; Ready for Pickup")
+
+        # Direct POST to approve is also rejected server-side
+        resp = self.client.post(
+            reverse("requests:action", kwargs={"pk": req.pk}),
+            {"action": "approve", "auto_reserve": "1"},
+        )
+        self.assertEqual(resp.status_code, 302)
+        req.refresh_from_db()
+        self.assertEqual(req.status, BloodRequest.Status.SUBMITTED)
+        self.assertEqual(Notification.objects.filter(blood_request=req).count(), 0)

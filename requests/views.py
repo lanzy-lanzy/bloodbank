@@ -281,6 +281,9 @@ class RequestDetailView(View):
         }
         if is_staff:
             ctx["compat_report"] = BloodRequestService.compatibility_report(blood_request)
+            can_approve_stock, stock_block_reasons = BloodRequestService.has_compatible_stock(blood_request)
+            ctx["can_approve_stock"] = can_approve_stock
+            ctx["stock_block_reasons"] = stock_block_reasons
             ctx["item_form"] = RequestItemAddForm()
             ctx["reject_form"] = RejectForm()
             # Attach each item's allocation form to the item so templates can
@@ -311,7 +314,9 @@ class RequestActionView(StaffRequiredMixin, View):
                 BloodRequestService.start_review(blood_request, actor=request.user, request=request)
                 messages.success(request, "Review started.")
             elif action == "approve":
-                BloodRequestService.approve(blood_request, actor=request.user, request=request)
+                BloodRequestService.approve(
+                    blood_request, actor=request.user, request=request, require_stock=True
+                )
                 if request.POST.get("auto_reserve") == "1":
                     reserved = BloodRequestService.auto_reserve_available(
                         blood_request, actor=request.user, request=request

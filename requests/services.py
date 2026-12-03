@@ -191,7 +191,32 @@ class BloodRequestService:
         return blood_request
 
     @staticmethod
-    def approve(blood_request, *, actor=None, request=None):
+    def has_compatible_stock(blood_request) -> tuple[bool, list[str]]:
+        """Return (True, []) iff every open item has enough compatible AVAILABLE bags."""
+        items = list(blood_request.items.select_related("blood_type", "component"))
+        if not items:
+            return False, ["Request has no blood items."]
+        reasons = []
+        for item in items:
+            needed = item.reservable_units
+            if needed <= 0:
+                continue
+            bags, shortage = CompatibilityService.find_compatible_inventory(
+                item.blood_type, item.component, needed
+            )
+            if shortage > 0:
+                rules_ok = CompatibilityService.compatible_donor_types(
+                    item.blood_type, item.component
+                )[1].exists()
+                label = f"{item.blood_type.code} {item.component.name}"
+                if not rules_ok:
+                    reasons.append(f"{label}: no approved compatibility rules")
+                else:
+                    reasons.append(f"{label}: {len(bags)}/{needed} compatible unit(s) available")
+        return (len(reasons) == 0), reasons
+
+    @staticmethod
+    def approve(blood_request, *, actor=None, request=None, require_stock=False):
         """Move SUBMITTED/UNDER_REVIEW → APPROVED. Does NOT allocate bags —
         allocation and issue are separate authorized steps. Walk-ins never see
         this: see validate_walk_in()."""
@@ -203,6 +228,14 @@ class BloodRequestService:
                 raise RequestError("Walk-in requests are validated at the counter, not approved.")
             if blood_request.status not in (BloodRequest.Status.SUBMITTED, BloodRequest.Status.UNDER_REVIEW):
                 raise RequestError(f"Cannot approve a request in status {blood_request.status}.")
+            if require_stock:
+                ok, reasons = BloodRequestService.has_compatible_stock(blood_request)
+                if not ok:
+                    raise RequestError(
+                        "Cannot approve — no compatible stock available ("
+                        + "; ".join(reasons)
+                        + ")."
+                    )
             blood_request.status = BloodRequest.Status.APPROVED
             blood_request.approved_by = actor
             blood_request.approved_at = timezone.now()

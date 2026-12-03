@@ -72,25 +72,41 @@
       <strong>Picked up &amp; fulfilled</strong> &mdash; {{ r.total_fulfilled }} / {{ r.total_quantity }} unit(s) issued and deducted from inventory.
     </div>
     {% elif is_staff_view and not r.is_walk_in and r.status == "SUBMITTED" or is_staff_view and not r.is_walk_in and r.status == "UNDER_REVIEW" %}
-    <div class="rounded-2xl border border-sky-200 bg-sky-50/70 p-4 sm:p-5 shadow-sm">
-      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <span class="inline-flex items-center rounded-full bg-sky-600 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">Pending Approval</span>
-          <p class="mt-1 text-xs text-sky-900 sm:text-sm">Approve this request to automatically reserve available stock for pickup.</p>
+      {% if can_approve_stock %}
+      <div class="rounded-2xl border border-sky-200 bg-sky-50/70 p-4 sm:p-5 shadow-sm">
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <span class="inline-flex items-center rounded-full bg-sky-600 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">Pending Approval</span>
+            <p class="mt-1 text-xs text-sky-900 sm:text-sm">Compatible stock is available. Approve to reserve bags for pickup.</p>
+          </div>
+          <form method="post" action="{% url 'requests:action' r.pk %}"
+                {% if layout %}hx-post="{% url 'requests:action' r.pk %}" hx-target="#modal-root" hx-swap="innerHTML" hx-trigger="bb:form-submit"{% endif %}
+                x-data="{ confirmOpen: false }" @submit.prevent="confirmOpen = true" class="shrink-0">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="approve">
+            <input type="hidden" name="auto_reserve" value="1">
+            <button type="submit" class="w-full rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 sm:w-auto">
+              Approve &amp; Ready for Pickup
+            </button>
+            {% include "components/confirmation.html" with confirm_title="Approve blood request?" confirm_text="This approves the request and reserves available compatible bags for pickup. Inventory is deducted once marked picked up." confirm_button="Confirm Approval" %}
+          </form>
         </div>
-        <form method="post" action="{% url 'requests:action' r.pk %}"
-              {% if layout %}hx-post="{% url 'requests:action' r.pk %}" hx-target="#modal-root" hx-swap="innerHTML" hx-trigger="bb:form-submit"{% endif %}
-              x-data="{ confirmOpen: false }" @submit.prevent="confirmOpen = true" class="shrink-0">
-          {% csrf_token %}
-          <input type="hidden" name="action" value="approve">
-          <input type="hidden" name="auto_reserve" value="1">
-          <button type="submit" class="w-full rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 sm:w-auto">
-            Approve &amp; Ready for Pickup
-          </button>
-          {% include "components/confirmation.html" with confirm_title="Approve blood request?" confirm_text="This approves the request and reserves available compatible bags for pickup. Inventory is deducted once marked picked up." confirm_button="Confirm Approval" %}
-        </form>
       </div>
-    </div>
+      {% else %}
+      <div class="rounded-2xl border border-amber-200 bg-amber-50/80 p-4 sm:p-5 shadow-sm">
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div class="min-w-0">
+            <span class="inline-flex items-center rounded-full bg-amber-600 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">Cannot Approve</span>
+            <p class="mt-1 text-xs font-medium text-amber-900 sm:text-sm">
+              No compatible stock available &mdash; {{ stock_block_reasons|join:"; " }}.
+            </p>
+          </div>
+          <button type="button" disabled class="w-full shrink-0 cursor-not-allowed rounded-xl bg-amber-200/70 px-4 py-2.5 text-sm font-semibold text-amber-800/70 sm:w-auto">
+            Approve Unavailable
+          </button>
+        </div>
+      </div>
+      {% endif %}
     {% endif %}
 
     <div class="bg-white rounded-2xl border border-ink-200 shadow-sm">
