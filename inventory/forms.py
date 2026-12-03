@@ -55,11 +55,14 @@ class TestResultForm(StyledModelForm):
         fields = ["test_type", "result", "result_status", "performed_at", "notes"]
         widgets = {
             "performed_at": forms.DateTimeInput(attrs={"type": "datetime-local"}),
+            "result": forms.TextInput(attrs={"placeholder": "e.g. Non-reactive, O+"}),
+            "notes": forms.TextInput(attrs={"placeholder": "Optional notes"}),
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["test_type"].queryset = TestType.objects.filter(is_active=True)
+        self.fields["result"].help_text = ""
 
     def clean(self):
         cleaned = super().clean()
