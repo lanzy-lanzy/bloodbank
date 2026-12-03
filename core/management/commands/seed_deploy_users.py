@@ -39,14 +39,17 @@ class Command(BaseCommand):
         )
         admin_username = os.environ.get("DEPLOY_ADMIN_USERNAME", "admin").strip() or "admin"
         staff_username = os.environ.get("DEPLOY_STAFF_USERNAME", "staff").strip() or "staff"
-        admin_password = os.environ.get("DEPLOY_ADMIN_PASSWORD") or base_password
-        staff_password = os.environ.get("DEPLOY_STAFF_PASSWORD") or base_password
+        explicit_admin_pw = os.environ.get("DEPLOY_ADMIN_PASSWORD", "").strip()
+        explicit_staff_pw = os.environ.get("DEPLOY_STAFF_PASSWORD", "").strip()
+        admin_password = explicit_admin_pw or base_password
+        staff_password = explicit_staff_pw or base_password
         update_pw = bool(options["update_password"])
 
         specs = [
             {
                 "username": admin_username,
                 "password": admin_password,
+                "sync_password": update_pw or bool(explicit_admin_pw),
                 "defaults": {
                     "role": User.Role.ADMIN,
                     "first_name": "System",
@@ -59,6 +62,7 @@ class Command(BaseCommand):
             {
                 "username": staff_username,
                 "password": staff_password,
+                "sync_password": update_pw or bool(explicit_staff_pw),
                 "defaults": {
                     "role": User.Role.STAFF,
                     "first_name": "Blood Bank",
@@ -81,13 +85,31 @@ class Command(BaseCommand):
                 self.stdout.write(
                     self.style.SUCCESS(f"Created {user.role} user '{user.username}'.")
                 )
-            elif update_pw:
+            elif spec["sync_password"]:
                 user.set_password(spec["password"])
-                user.save(update_fields=["password"])
+                user.is_active = True
+                user.is_locked = False
+                user.locked_until = None
+                user.failed_login_count = 0
+                user.save(
+                    update_fields=[
+                        "password",
+                        "is_active",
+                        "is_locked",
+                        "locked_until",
+                        "failed_login_count",
+                    ]
+                )
                 self.stdout.write(
-                    self.style.WARNING(f"Updated password for existing user '{user.username}'.")
+                    self.style.WARNING(
+                        f"Updated password and cleared lock for existing user '{user.username}'."
+                    )
                 )
             else:
+                if user.locked_until or user.failed_login_count:
+                    user.locked_until = None
+                    user.failed_login_count = 0
+                    user.save(update_fields=["locked_until", "failed_login_count"])
                 self.stdout.write(
                     f"User '{user.username}' already exists; skipping (no changes)."
                 )

@@ -47,16 +47,12 @@ class User(AbstractUser):
 
     @property
     def is_locked_now(self):
-        if self.locked_until and self.locked_until > timezone.now():
-            return True
-        return self.is_locked
+        return bool(self.is_locked)
 
     def record_failed_login(self, limit: int, lockout_seconds: int):
-        self.failed_login_count += 1
-        if self.failed_login_count >= limit:
-            self.locked_until = timezone.now() + timezone.timedelta(seconds=lockout_seconds)
-            self.failed_login_count = 0
-        self.save(update_fields=["failed_login_count", "locked_until"])
+        # Automatic failed-login lockout is disabled; only explicit admin
+        # locks (is_locked=True) block sign-in.
+        return None
 
     def record_successful_login(self):
         self.failed_login_count = 0

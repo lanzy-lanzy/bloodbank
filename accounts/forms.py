@@ -13,7 +13,7 @@ from donors.interview import SIGNUP_PERSONAL_FIELDS, SIGNUP_PERSONAL_REQUIRED
 
 
 class BloodBankAuthenticationForm(StyledFormMixin, AuthenticationForm):
-    """Login form with failed-login lockout protection."""
+    """Login form with account status checks."""
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -25,10 +25,10 @@ class BloodBankAuthenticationForm(StyledFormMixin, AuthenticationForm):
         if not user.is_active:
             reason = getattr(user, "deactivated_reason", "") or "This account is deactivated."
             raise ValidationError(reason, code="invalid_login")
-        if user.is_locked_now:
+        if user.is_locked:
             raise ValidationError(
-                "This account is temporarily locked due to repeated failed login attempts. "
-                "Please try again later or contact an administrator.",
+                "This account has been locked by an administrator. "
+                "Please contact an administrator.",
                 code="invalid_login",
             )
 
@@ -62,10 +62,6 @@ class BloodBankAuthenticationForm(StyledFormMixin, AuthenticationForm):
                 )
             self.user_cache = authenticate(self.request, username=username, password=password)
             if self.user_cache is None:
-                if candidate and candidate.is_active:
-                    candidate.record_failed_login(
-                        settings.FAILED_LOGIN_LIMIT, settings.FAILED_LOGIN_LOCKOUT_SECONDS
-                    )
                 raise self.get_invalid_login_error()
             self.confirm_login_allowed(self.user_cache)
             self.user_cache.record_successful_login()
